@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>thirdparty</location>
+    <name>GuardVid player</name>
+    <description>The video player of GuardVid.</description>
+    <version>3.17.1</version>
+    <license>MIT</license>
+    <repository>https://www.npmjs.com/package/@guardvideo/player-sdk</repository>
+    <copyrights>
+      <copyright>GuardVid</copyright>
+    </copyrights>
+  </library>
+</libraries>

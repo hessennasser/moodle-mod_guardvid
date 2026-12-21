@@ -1,0 +1,10 @@
+.mod_guardvid-box {
+    max-width: 1100px;
+    margin-inline: auto;
+}
+
+.mod_guardvid-player {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    background: #000;
+}
