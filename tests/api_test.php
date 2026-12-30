@@ -21,6 +21,7 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->dirroot . '/mod/guardvid/tests/fixtures/fake_api.php');
 
+use mod_guardvid\local\address_setting;
 use mod_guardvid\local\api;
 use mod_guardvid\local\api_exception;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -115,6 +116,43 @@ final class api_test extends \advanced_testcase {
         $this->assertTrue(api::is_video_id(fake_api::VIDEO));
         $this->assertFalse(api::is_video_id('../' . fake_api::VIDEO));
         $this->assertFalse(api::is_video_id(fake_api::VIDEO . "\n"));
+    }
+
+    /**
+     * The key goes only to an address where nobody on the way can read it.
+     */
+    public function test_safe_address(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/adminlib.php');
+        $setting = new address_setting('mod_guardvid/apiurl', '', '', '', PARAM_URL);
+        $this->api->answers['GET /videos'] = [200, ['data' => []]];
+        foreach (['', api::DEFAULT_URL, 'http://localhost:58910/v1', 'http://127.0.0.1:58910/v1'] as $safe) {
+            set_config('apiurl', $safe, 'mod_guardvid');
+            $this->assertSame(['data' => []], $this->api->videos());
+            $this->assertTrue($setting->validate($safe));
+        }
+        $this->api->requests = [];
+        foreach (
+            [
+                'http://api.guardvid.com/v1',
+                'HTTP://API.GUARDVID.COM/v1',
+                'http://host.docker.internal:58910/v1',
+                'http://localhost.example.com/v1',
+                'http://localhost@example.com/v1',
+                'ftp://localhost/v1',
+                'api.guardvid.com',
+            ] as $unsafe
+        ) {
+            set_config('apiurl', $unsafe, 'mod_guardvid');
+            try {
+                $this->api->videos();
+                $this->fail("Sent to $unsafe");
+            } catch (api_exception $e) {
+                $this->assertSame('error_address', $e->errorcode);
+            }
+            $this->assertNotTrue($setting->validate($unsafe));
+        }
+        $this->assertSame([], $this->api->requests);
     }
 
     /**

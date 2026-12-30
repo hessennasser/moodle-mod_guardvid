@@ -27,6 +27,9 @@ class api {
     /** @var string Where the API is, unless the settings say otherwise. */
     const DEFAULT_URL = 'https://api.guardvid.com/v1';
 
+    /** @var string[] This computer: nobody is on the way to read the key. */
+    const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
+
     /** @var self|null Used instead of the real one, in tests. */
     private static $fake = null;
 
@@ -98,6 +101,32 @@ class api {
     private static function url(): string {
         $url = trim((string) get_config('mod_guardvid', 'apiurl'));
         return rtrim($url === '' ? self::DEFAULT_URL : $url, '/');
+    }
+
+    /**
+     * Whether the API key may be sent to this address: with https, or on this
+     * computer. Anyone on the way could read it otherwise.
+     *
+     * @param string $url
+     * @return bool
+     */
+    public static function is_safe_url(string $url): bool {
+        $parts = parse_url($url);
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        if ($host === '' || isset($parts['user']) || strpbrk($url, "?# \t\r\n") !== false) {
+            return false;
+        }
+        return $scheme === 'https' || ($scheme === 'http' && in_array($host, self::LOOPBACK, true));
+    }
+
+    /**
+     * Whether the address in the settings is one that gets the API key.
+     *
+     * @return bool
+     */
+    public static function has_safe_url(): bool {
+        return self::is_safe_url(self::url());
     }
 
     /**
@@ -219,6 +248,9 @@ class api {
     private function request(string $method, string $path, array $query = [], ?array $body = null): array {
         if (!$this->has_key()) {
             throw new api_exception('error_nokey');
+        }
+        if (!self::has_safe_url()) {
+            throw new api_exception('error_address');
         }
         $url = self::url() . $path;
         if ($query) {

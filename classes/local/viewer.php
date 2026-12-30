@@ -27,13 +27,16 @@ class viewer {
     /**
      * The viewer fields of a pass, from the Moodle account and never from the browser.
      *
+     * The username is what moves on the picture: Moodle has no page where
+     * people change their own. They can change their name, and their email.
+     *
      * @param \stdClass $user A full user record.
      * @return array
      */
     public static function fields(\stdClass $user): array {
         $fields = [
             'viewerId' => self::id($user->id),
-            'viewerName' => \core_text::substr(trim(fullname($user, true)), 0, 50),
+            'viewerName' => \core_text::substr($user->username, 0, 50),
         ];
         // GuardVid refuses the whole pass when the email is not a normal one.
         if (filter_var($user->email, FILTER_VALIDATE_EMAIL)) {

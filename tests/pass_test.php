@@ -97,7 +97,7 @@ final class pass_test extends \advanced_testcase {
     }
 
     /**
-     * A student gets GuardVid's answer as it is. The name comes from Moodle.
+     * A student gets GuardVid's answer as it is. The username comes from Moodle.
      */
     public function test_student(): void {
         global $DB, $CFG;
@@ -116,7 +116,7 @@ final class pass_test extends \advanced_testcase {
             'allowedDomain' => 'https://' . parse_url($CFG->wwwroot, PHP_URL_HOST),
             'expiresInMinutes' => 90,
             'viewerId' => viewer::id($student->id),
-            'viewerName' => fullname($student),
+            'viewerName' => $student->username,
             'viewerEmail' => 'sara@example.com',
         ], $this->api->requests[0]->body);
         $this->assertSame((int) $student->id, viewer::user_id(viewer::id($student->id)));
@@ -282,10 +282,26 @@ final class pass_test extends \advanced_testcase {
         foreach ([null, 5, '5', 'moodle-000000000000:5', viewer::id(5) . 'x', viewer::id(0), ''] as $id) {
             $this->assertNull(viewer::user_id($id));
         }
-        $user = $this->getDataGenerator()->create_user(['email' => 'admin@localhost', 'firstname' => str_repeat('م', 90)]);
+        $user = $this->getDataGenerator()->create_user(['email' => 'admin@localhost', 'username' => str_repeat('u', 90)]);
         $fields = viewer::fields($user);
         $this->assertArrayNotHasKey('viewerEmail', $fields);
         $this->assertSame(50, \core_text::strlen($fields['viewerName']));
+    }
+
+    /**
+     * What people can change in their own profile changes nothing on the picture.
+     */
+    public function test_viewer_keeps_the_username(): void {
+        global $DB;
+        $user = $this->getDataGenerator()->create_user(['username' => 'sara.ali', 'firstname' => 'Sara', 'lastname' => 'Ali']);
+        $before = viewer::fields($user);
+        $this->assertSame('sara.ali', $before['viewerName']);
+        $DB->update_record('user', (object) [
+            'id' => $user->id, 'firstname' => 'Someone', 'lastname' => 'Else', 'email' => 'else@example.com',
+        ]);
+        $after = viewer::fields($DB->get_record('user', ['id' => $user->id]));
+        $this->assertSame($before['viewerName'], $after['viewerName']);
+        $this->assertSame($before['viewerId'], $after['viewerId']);
     }
 
     /**

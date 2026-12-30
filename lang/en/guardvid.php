@@ -44,6 +44,7 @@ $string['completionpercent_help'] = 'GuardVid counts the parts of the video the 
 90% is a good choice: few people watch the last seconds. The tick can appear a few minutes after the student watched.';
 $string['completionpercent_value'] = 'Percent of the video';
 $string['completionpercent_wrong'] = 'Write a number from 1 to 100.';
+$string['error_address'] = 'The API address in the settings must start with https://. With any other address, somebody on the way could read your API key, so nothing is sent to GuardVid and no video plays. Correct it, or leave it empty to use the usual address.';
 $string['error_badkey'] = 'GuardVid does not know this API key, or it ended. Copy it again from your GuardVid account, or make a new one.';
 $string['error_keymode'] = 'This API key cannot do this. A test key (gv_test_) works only with test videos and cannot connect the webhook. A live key works only with live videos. An administrator can change the key in the settings.';
 $string['error_nokey'] = 'The site has no GuardVid API key yet. An administrator adds it in Site administration, Plugins, Activity modules, GuardVid video.';
@@ -63,7 +64,7 @@ $string['language'] = 'Language of the player';
 $string['language_auto'] = 'The language of the page';
 $string['language_desc'] = 'The player speaks English and Arabic. On a page in any other language it speaks English.';
 $string['modulename'] = 'GuardVid video';
-$string['modulename_help'] = 'Shows a protected video from your GuardVid account. Only people in the course can watch it, and their name moves on the picture while they watch.
+$string['modulename_help'] = 'Shows a protected video from your GuardVid account. Only people in the course can watch it, and their username moves on the picture while they watch.
 
 The activity can be completed, and graded, by how much of the video the student watched.';
 $string['modulenameplural'] = 'GuardVid videos';
@@ -74,11 +75,11 @@ $string['passlength_help'] = 'Each time a student opens the page they get a pass
 $string['passlength_wrong'] = 'Choose a time from 1 minute to 30 days.';
 $string['pluginadministration'] = 'GuardVid video administration';
 $string['pluginname'] = 'GuardVid video';
-$string['privacy:metadata:guardvid'] = 'GuardVid plays the video. It needs to know who watches, to show their name on the picture, to trace a leaked copy, and to count what they watched. Deleting data in Moodle does not delete it at GuardVid: ask GuardVid for that.';
+$string['privacy:metadata:guardvid'] = 'GuardVid plays the video. It needs to know who watches, to show their username on the picture, to trace a leaked copy, and to count what they watched. Deleting data in Moodle does not delete it at GuardVid: ask GuardVid for that.';
 $string['privacy:metadata:guardvid:device'] = 'The address (IP), browser and system of the device that plays the video. The player sends them to GuardVid directly.';
 $string['privacy:metadata:guardvid:email'] = 'The email address of the person who watches.';
-$string['privacy:metadata:guardvid:fullname'] = 'The full name of the person who watches. It is shown on the picture.';
 $string['privacy:metadata:guardvid:userid'] = 'The number of the person in this Moodle, together with a code for this site.';
+$string['privacy:metadata:guardvid:username'] = 'The username of the person who watches. It is shown on the picture.';
 $string['privacy:metadata:guardvid:watching'] = 'Which parts of the video were played, and when. The player sends them to GuardVid directly.';
 $string['privacy:metadata:progress'] = 'How much of each video a student watched.';
 $string['privacy:metadata:progress:percent'] = 'The percent of the video that was watched.';

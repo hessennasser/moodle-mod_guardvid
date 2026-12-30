@@ -1,6 +1,6 @@
 # GuardVid video for Moodle
 
-Adds an activity, "GuardVid video", that shows a protected video from your GuardVid account in a course. Only people in the course can watch it, and their name moves on the picture while they watch. The activity can be completed, and graded, by how much of the video the student watched.
+Adds an activity, "GuardVid video", that shows a protected video from your GuardVid account in a course. Only people in the course can watch it, and their username moves on the picture while they watch. The activity can be completed, and graded, by how much of the video the student watched.
 
 It works with Moodle 4.1 to 5.3. The licence is GPL v3 or later.
 
@@ -14,7 +14,7 @@ To install it, see [INSTALL.md](INSTALL.md).
 2. Press **Add an activity or resource** and choose **GuardVid video**.
 3. Write a name.
 4. In **Video**, type a part of the title and choose the video. The list comes from the GuardVid account of the site. Upload new videos in GuardVid itself.
-5. Press **Save and display**. You see the video as a student sees it, with your own name on it.
+5. Press **Save and display**. You see the video as a student sees it, with your own username on it.
 
 ### Settings you can change
 
@@ -51,10 +51,10 @@ Someone gets the video only when all of this is true:
 
 Moodle checks this again for every viewing pass, not only when the page opens.
 
-The plugin does not stop screen recording. The name on the picture shows whose screen was recorded.
+The plugin does not stop screen recording. The username on the picture shows whose screen was recorded. It is the username and not the name, because people can change their own name in their profile.
 
 ## Privacy
 
-When someone opens a video, Moodle sends GuardVid their full name, their email address, and their user number with a code for the site. While the video plays, the browser sends GuardVid which parts were played, and GuardVid sees the address (IP) and the browser. Moodle keeps the percent, the time watched and the last date for each student.
+When someone opens a video, Moodle sends GuardVid their username, their email address, and their user number with a code for the site. While the video plays, the browser sends GuardVid which parts were played, and GuardVid sees the address (IP) and the browser. Moodle keeps the percent, the time watched and the last date for each student.
 
 Moodle's privacy tools export and delete what Moodle keeps. They do not delete what GuardVid has. Ask GuardVid for that.

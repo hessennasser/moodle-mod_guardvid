@@ -28,10 +28,13 @@ if ($ADMIN->fulltree) {
     $link = html_writer::link(new moodle_url('/mod/guardvid/check.php'), get_string('check', 'mod_guardvid'), [
         'class' => 'btn btn-secondary',
     ]);
+    // An address that an older version saved, or that config.php sets.
+    $problem = \mod_guardvid\local\api::has_safe_url() ? '' :
+        html_writer::div(get_string('error_address', 'mod_guardvid'), 'alert alert-danger');
     $settings->add(new admin_setting_heading(
         'mod_guardvid/connection',
         get_string('settings_connection', 'mod_guardvid'),
-        get_string('settings_connection_desc', 'mod_guardvid') . html_writer::div($link, 'my-2')
+        $problem . get_string('settings_connection_desc', 'mod_guardvid') . html_writer::div($link, 'my-2')
     ));
     $settings->add(new admin_setting_configpasswordunmask(
         'mod_guardvid/apikey',
@@ -45,7 +48,7 @@ if ($ADMIN->fulltree) {
         get_string('webhooksecret_desc', 'mod_guardvid', s(\mod_guardvid\local\webhook::url())),
         ''
     ));
-    $settings->add(new admin_setting_configtext(
+    $settings->add(new \mod_guardvid\local\address_setting(
         'mod_guardvid/apiurl',
         get_string('apiurl', 'mod_guardvid'),
         get_string('apiurl_desc', 'mod_guardvid'),

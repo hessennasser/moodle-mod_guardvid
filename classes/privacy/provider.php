@@ -51,7 +51,7 @@ class provider implements
         ], 'privacy:metadata:progress');
         $collection->add_external_location_link('guardvid', [
             'userid' => 'privacy:metadata:guardvid:userid',
-            'fullname' => 'privacy:metadata:guardvid:fullname',
+            'username' => 'privacy:metadata:guardvid:username',
             'email' => 'privacy:metadata:guardvid:email',
             'watching' => 'privacy:metadata:guardvid:watching',
             'device' => 'privacy:metadata:guardvid:device',
