@@ -25,7 +25,7 @@ namespace mod_guardvid\local;
  */
 class player {
     /** @var string The version of the player in thirdparty/. Set by bin/fetch-player.sh's check. */
-    const VERSION = '3.29.0';
+    const VERSION = '3.30.0';
 
     /**
      * The language of the player and of its messages. The player speaks

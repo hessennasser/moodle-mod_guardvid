@@ -264,7 +264,12 @@ final class progress_test extends \advanced_testcase {
         $this->assertTrue(guardvid_update_instance($data));
         $this->assertEqualsWithDelta(50, $this->grade($this->student), 0.001);
 
-        course_delete_module($this->guardvid->cmid);
+        // Moodle 5.2 has a new way, and complains about the old one.
+        if (method_exists('\\core_courseformat\\local\\cmactions', 'delete')) {
+            \core_courseformat\formatactions::cm($this->guardvid->course)->delete($this->guardvid->cmid);
+        } else {
+            course_delete_module($this->guardvid->cmid);
+        }
         $this->assertSame(0, $DB->count_records('guardvid'));
         $this->assertSame(0, $DB->count_records('guardvid_progress'));
         $this->assertFalse($DB->record_exists('grade_items', ['itemmodule' => 'guardvid']));

@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'mod_guardvid';
-$plugin->version = 2026122900;
-$plugin->release = '1.1.0';
+$plugin->version = 2026123000;
+$plugin->release = '1.1.1';
 $plugin->requires = 2022112800; // Moodle 4.1.
 $plugin->supported = [401, 503];
 $plugin->maturity = MATURITY_STABLE;

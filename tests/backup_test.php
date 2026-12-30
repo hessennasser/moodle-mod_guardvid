@@ -130,7 +130,10 @@ final class backup_test extends \advanced_testcase {
         $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
         $guardvid = $this->getDataGenerator()->create_module('guardvid', ['course' => $course->id]);
         $this->getDataGenerator()->get_plugin_generator('mod_guardvid')->create_progress($guardvid, $student->id, 60);
-        $copy = duplicate_module($course, get_fast_modinfo($course)->get_cm($guardvid->cmid));
+        // Moodle 5.2 has a new way, and complains about the old one.
+        $copy = method_exists('\\core_courseformat\\local\\cmactions', 'duplicate')
+            ? \core_courseformat\formatactions::cm($course->id)->duplicate($guardvid->cmid)
+            : duplicate_module($course, get_fast_modinfo($course)->get_cm($guardvid->cmid));
         $this->assertSame(fake_api::VIDEO, $DB->get_field('guardvid', 'videoid', ['id' => $copy->instance]));
         $this->assertSame(1, $DB->count_records('guardvid_progress'));
     }

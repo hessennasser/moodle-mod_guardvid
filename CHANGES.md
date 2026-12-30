@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Player 3.30.0. Lighter on weak phones and old computers, and a lesson no longer stops loading when the student jumps around in it or changes the quality several times.
+
 ## 1.1.0
 
 - The username moves on the picture instead of the full name, because people can change their own name in their Moodle profile. This is so on every site after the update; there is no setting for it.

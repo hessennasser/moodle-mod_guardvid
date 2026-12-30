@@ -37118,7 +37118,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
     }
     _PlayerProof_signKey = new WeakMap(), _PlayerProof_wrapKey = new WeakMap(), _PlayerProof_id = new WeakMap(), _PlayerProof_offset = new WeakMap(), _PlayerProof_count = new WeakMap(), _PlayerProof_olderWrapKeys = new WeakMap(), _PlayerProof_renewAt = new WeakMap(), _PlayerProof_pair = new WeakMap();
 
-    const PLAYER_VERSION = '3.29.0';
+    const PLAYER_VERSION = '3.30.0';
 
     const isState = (value) => value === 'scheduled' || value === 'live' || value === 'ended';
     const onApi = (apiBaseUrl, path) => typeof path === 'string' && path.startsWith('/videos/live/') ? apiBaseUrl.replace(/\/+$/, '') + path : null;
@@ -37335,6 +37335,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
     const LOOK_MS = 500;
     const LOOKS = 3;
     const MAX_MOVES = 5;
+    const HOLE = 1;
     class Standstill {
         constructor(video) {
             this.last = -1;
@@ -37352,7 +37353,9 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             if (Math.abs(currentTime - this.last) > 0.1)
                 this.moves = 0;
             this.last = currentTime;
-            if (moved || paused || ended || seeking || readyState < 3 || !playbackRate || !this.loadedAhead(currentTime)) {
+            const next = readyState < 3 ? this.behindHole(currentTime) : null;
+            const stands = next !== null || (readyState >= 3 && this.loadedAhead(currentTime));
+            if (moved || paused || ended || seeking || !playbackRate || !stands) {
                 this.still = 0;
                 return;
             }
@@ -37360,7 +37363,17 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
                 return;
             this.moves++;
             this.still = 0;
-            this.video.currentTime = this.last = currentTime + 0.01;
+            this.video.currentTime = this.last = (next ?? currentTime) + 0.01;
+        }
+        behindHole(at) {
+            const { buffered } = this.video;
+            for (let i = 0; i < buffered.length; i++) {
+                if (buffered.start(i) <= at && buffered.end(i) > at)
+                    return null;
+                if (buffered.start(i) > at)
+                    return buffered.start(i) - at <= HOLE ? buffered.start(i) : null;
+            }
+            return null;
         }
         loadedAhead(at) {
             const { buffered } = this.video;
@@ -37642,6 +37655,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             subtitlesOff: 'Off',
             chapters: 'Chapters',
             devicesAllowed: (n) => `Devices allowed: ${n}.`,
+            watchInApp: 'You watch your lessons in the app on this device, and your teacher limits the number of devices. Open this lesson in the app too.',
             resumed: (time) => `Continuing from ${time}`,
             startOver: 'Start over',
             enterFullscreen: 'Enter fullscreen',
@@ -37678,6 +37692,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             subtitlesOff: 'إيقاف',
             chapters: 'أجزاء الدرس',
             devicesAllowed: (n) => `عدد الأجهزة المسموح به: ${n}.`,
+            watchInApp: 'أنت تشاهد دروسك في التطبيق على هذا الجهاز، والمدرس يحدّد عدد الأجهزة. افتح هذا الدرس في التطبيق أيضًا.',
             resumed: (time) => `المتابعة من ${time}`,
             startOver: 'البدء من جديد',
             enterFullscreen: 'ملء الشاشة',
@@ -37823,6 +37838,9 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
         const arabic = lang.toLowerCase().startsWith('ar');
         let message = arabic ? refusal.ar : refusal.en;
         if (status === DEVICE_LIMIT_STATUS) {
+            const apps = readApps(answer);
+            if (apps?.here)
+                return { code: refusal.code, message: TEXTS[arabic ? 'ar' : 'en'].watchInApp, fatal: true, apps };
             const limit = /"limit"\s*:\s*(\d{1,2})\b/.exec(answer)?.[1];
             if (limit)
                 message += ' ' + TEXTS[arabic ? 'ar' : 'en'].devicesAllowed(limit);
@@ -39021,12 +39039,47 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
         maxMaxBufferLength: 60,
         backBufferLength: 30,
     };
+    const UNSETTLED_SECONDS = 12;
+    const SETTLED_AFTER_MS = 8000;
+    class Settling {
+        constructor(config) {
+            this.timer = null;
+            this.full = 0;
+            this.config = config;
+        }
+        moved() {
+            if (this.timer)
+                clearTimeout(this.timer);
+            else {
+                this.full = this.config.maxMaxBufferLength;
+                this.config.maxMaxBufferLength = Math.min(this.full, UNSETTLED_SECONDS);
+            }
+            this.timer = setTimeout(() => {
+                this.timer = null;
+                if (this.config.maxMaxBufferLength === Math.min(this.full, UNSETTLED_SECONDS))
+                    this.config.maxMaxBufferLength = this.full;
+            }, SETTLED_AFTER_MS);
+        }
+        destroy() {
+            if (this.timer)
+                clearTimeout(this.timer);
+            this.timer = null;
+        }
+    }
     function bufferedAheadEnd(ranges, time) {
         for (let i = 0; i < ranges.length; i++) {
             if (time >= ranges.start(i) && time <= ranges.end(i))
                 return ranges.end(i);
         }
         return time;
+    }
+
+    const SMALLEST_WIDE = 1280;
+    class PictureSize extends Hls.DefaultConfig.capLevelController {
+        get mediaWidth() {
+            return Math.max(super.mediaWidth, SMALLEST_WIDE);
+        }
+        setStreamController() { }
     }
 
     async function shortHash(input) {
@@ -39323,7 +39376,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             element.defaultPlaybackRate = element.playbackRate = speed;
     }
 
-    var _GuardVideoPlayer_instances, _GuardVideoPlayer_videoElement, _GuardVideoPlayer_hls, _GuardVideoPlayer_config, _GuardVideoPlayer_state, _GuardVideoPlayer_embedToken, _GuardVideoPlayer_currentQuality, _GuardVideoPlayer_eventTracker, _GuardVideoPlayer_waits, _GuardVideoPlayer_sdkFingerprint, _GuardVideoPlayer__onSecurityEvent, _GuardVideoPlayer_sessionId, _GuardVideoPlayer_playlistNonce, _GuardVideoPlayer_loadHalted, _GuardVideoPlayer_playerKey, _GuardVideoPlayer_proof, _GuardVideoPlayer_proofTimer, _GuardVideoPlayer_proofRenewal, _GuardVideoPlayer_proofRenewedAt, _GuardVideoPlayer_proofEnded, _GuardVideoPlayer_refusedRun, _GuardVideoPlayer_clock, _GuardVideoPlayer_deviceId, _GuardVideoPlayer_deviceKey, _GuardVideoPlayer_devicePresented, _GuardVideoPlayer_quietNames, _GuardVideoPlayer_nonceRefreshInProgress, _GuardVideoPlayer_nonceRefreshTimer, _GuardVideoPlayer_retryBackoff, _GuardVideoPlayer_MAX_BACKOFF, _GuardVideoPlayer_rateLimitCooldownUntil, _GuardVideoPlayer_holding, _GuardVideoPlayer_nonceRefreshPromise, _GuardVideoPlayer_destroyed, _GuardVideoPlayer_nativeSourceUrl, _GuardVideoPlayer_networkRetryCount, _GuardVideoPlayer_MAX_NETWORK_RETRIES, _GuardVideoPlayer_pendingRetryTimer, _GuardVideoPlayer_cancelOnlineWait, _GuardVideoPlayer_refused, _GuardVideoPlayer_silenced, _GuardVideoPlayer_masterRetries, _GuardVideoPlayer_emitter, _GuardVideoPlayer_watching, _GuardVideoPlayer_startPlace, _GuardVideoPlayer_standstill, _GuardVideoPlayer_memory, _GuardVideoPlayer_savedPlace, _GuardVideoPlayer_serverPlace, _GuardVideoPlayer__onRateChange, _GuardVideoPlayer_speeds, _GuardVideoPlayer_speedTimer, _GuardVideoPlayer_liveAnswer, _GuardVideoPlayer_liveState, _GuardVideoPlayer_liveNotYet, _GuardVideoPlayer_draws, _GuardVideoPlayer_log, _GuardVideoPlayer_error, _GuardVideoPlayer_say, _GuardVideoPlayer_announce, _GuardVideoPlayer_ready, _GuardVideoPlayer_setState, _GuardVideoPlayer_checkAllowedDomain, _GuardVideoPlayer_applySecurity, _GuardVideoPlayer__onTimeUpdate, _GuardVideoPlayer_chooseStart, _GuardVideoPlayer_savePlace, _GuardVideoPlayer_enforceSpeed, _GuardVideoPlayer_initialize, _GuardVideoPlayer_sayLive, _GuardVideoPlayer_liveEnded, _GuardVideoPlayer_initializeLive, _GuardVideoPlayer_fetchLiveConfig, _GuardVideoPlayer_liveRefused, _GuardVideoPlayer_fetchAndApplyWatermark, _GuardVideoPlayer_initEventTracker, _GuardVideoPlayer_deviceProof, _GuardVideoPlayer_deviceAnswered, _GuardVideoPlayer_deviceStale, _GuardVideoPlayer_scheduleProofRenewal, _GuardVideoPlayer_renewProof, _GuardVideoPlayer_signed, _GuardVideoPlayer_ask, _GuardVideoPlayer_wrongSite, _GuardVideoPlayer_fetchEmbedToken, _GuardVideoPlayer_solveChallenge, _GuardVideoPlayer_acquireNonce, _GuardVideoPlayer_scheduleNonceRefresh, _GuardVideoPlayer_refreshNonce, _GuardVideoPlayer_enterRateLimitCooldown, _GuardVideoPlayer_scheduleRetry, _GuardVideoPlayer_waitForConnection, _GuardVideoPlayer_reclaimAfterRefusal, _GuardVideoPlayer_initializePlayer, _GuardVideoPlayer_initializeHls, _GuardVideoPlayer_masterFailed, _GuardVideoPlayer_loadAgain, _GuardVideoPlayer_explain, _GuardVideoPlayer_refuse, _GuardVideoPlayer_warn, _GuardVideoPlayer_setupVideoEventListeners, _GuardVideoPlayer_withNonce, _GuardVideoPlayer_nativeRenewals, _GuardVideoPlayer_nativeRetries, _GuardVideoPlayer_loadNativeAgain, _GuardVideoPlayer_renewNativeSource, _GuardVideoPlayer_explainNativeError, _GuardVideoPlayer_haltLoad, _GuardVideoPlayer_resumeLoad, _GuardVideoPlayer_documentLang, _GuardVideoPlayer_pageLang, _GuardVideoPlayer_reportMediaError, _GuardVideoPlayer_setHolding, _GuardVideoPlayer_cancelPendingRetry, _GuardVideoPlayer_silence, _GuardVideoPlayer_handleError, _GuardVideoPlayer_moveTo;
+    var _GuardVideoPlayer_instances, _GuardVideoPlayer_videoElement, _GuardVideoPlayer_hls, _GuardVideoPlayer_config, _GuardVideoPlayer_state, _GuardVideoPlayer_embedToken, _GuardVideoPlayer_currentQuality, _GuardVideoPlayer_eventTracker, _GuardVideoPlayer_waits, _GuardVideoPlayer_sdkFingerprint, _GuardVideoPlayer__onSecurityEvent, _GuardVideoPlayer_sessionId, _GuardVideoPlayer_playlistNonce, _GuardVideoPlayer_loadHalted, _GuardVideoPlayer_playerKey, _GuardVideoPlayer_proof, _GuardVideoPlayer_proofTimer, _GuardVideoPlayer_proofRenewal, _GuardVideoPlayer_proofRenewedAt, _GuardVideoPlayer_proofEnded, _GuardVideoPlayer_refusedRun, _GuardVideoPlayer_clock, _GuardVideoPlayer_deviceId, _GuardVideoPlayer_deviceKey, _GuardVideoPlayer_devicePresented, _GuardVideoPlayer_quietNames, _GuardVideoPlayer_nonceRefreshInProgress, _GuardVideoPlayer_nonceRefreshTimer, _GuardVideoPlayer_retryBackoff, _GuardVideoPlayer_MAX_BACKOFF, _GuardVideoPlayer_rateLimitCooldownUntil, _GuardVideoPlayer_holding, _GuardVideoPlayer_nonceRefreshPromise, _GuardVideoPlayer_destroyed, _GuardVideoPlayer_nativeSourceUrl, _GuardVideoPlayer_networkRetryCount, _GuardVideoPlayer_MAX_NETWORK_RETRIES, _GuardVideoPlayer_pendingRetryTimer, _GuardVideoPlayer_cancelOnlineWait, _GuardVideoPlayer_refused, _GuardVideoPlayer_silenced, _GuardVideoPlayer_masterRetries, _GuardVideoPlayer_emitter, _GuardVideoPlayer_watching, _GuardVideoPlayer_startPlace, _GuardVideoPlayer_settling, _GuardVideoPlayer_standstill, _GuardVideoPlayer_memory, _GuardVideoPlayer_savedPlace, _GuardVideoPlayer_serverPlace, _GuardVideoPlayer__onRateChange, _GuardVideoPlayer_speeds, _GuardVideoPlayer_speedTimer, _GuardVideoPlayer_liveAnswer, _GuardVideoPlayer_liveState, _GuardVideoPlayer_liveNotYet, _GuardVideoPlayer_draws, _GuardVideoPlayer_log, _GuardVideoPlayer_error, _GuardVideoPlayer_say, _GuardVideoPlayer_announce, _GuardVideoPlayer_ready, _GuardVideoPlayer_setState, _GuardVideoPlayer_checkAllowedDomain, _GuardVideoPlayer_applySecurity, _GuardVideoPlayer__onTimeUpdate, _GuardVideoPlayer_chooseStart, _GuardVideoPlayer_savePlace, _GuardVideoPlayer_enforceSpeed, _GuardVideoPlayer_initialize, _GuardVideoPlayer_sayLive, _GuardVideoPlayer_liveEnded, _GuardVideoPlayer_initializeLive, _GuardVideoPlayer_fetchLiveConfig, _GuardVideoPlayer_liveRefused, _GuardVideoPlayer_fetchAndApplyWatermark, _GuardVideoPlayer_initEventTracker, _GuardVideoPlayer_deviceProof, _GuardVideoPlayer_deviceAnswered, _GuardVideoPlayer_deviceStale, _GuardVideoPlayer_scheduleProofRenewal, _GuardVideoPlayer_renewProof, _GuardVideoPlayer_signed, _GuardVideoPlayer_ask, _GuardVideoPlayer_wrongSite, _GuardVideoPlayer_fetchEmbedToken, _GuardVideoPlayer_solveChallenge, _GuardVideoPlayer_acquireNonce, _GuardVideoPlayer_scheduleNonceRefresh, _GuardVideoPlayer_refreshNonce, _GuardVideoPlayer_enterRateLimitCooldown, _GuardVideoPlayer_scheduleRetry, _GuardVideoPlayer_waitForConnection, _GuardVideoPlayer_reclaimAfterRefusal, _GuardVideoPlayer_initializePlayer, _GuardVideoPlayer_initializeHls, _GuardVideoPlayer_masterFailed, _GuardVideoPlayer_loadAgain, _GuardVideoPlayer_explain, _GuardVideoPlayer_refuse, _GuardVideoPlayer_warn, _GuardVideoPlayer_setupVideoEventListeners, _GuardVideoPlayer_withNonce, _GuardVideoPlayer_nativeRenewals, _GuardVideoPlayer_nativeRetries, _GuardVideoPlayer_loadNativeAgain, _GuardVideoPlayer_renewNativeSource, _GuardVideoPlayer_explainNativeError, _GuardVideoPlayer_haltLoad, _GuardVideoPlayer_resumeLoad, _GuardVideoPlayer_documentLang, _GuardVideoPlayer_pageLang, _GuardVideoPlayer_reportMediaError, _GuardVideoPlayer_setHolding, _GuardVideoPlayer_cancelPendingRetry, _GuardVideoPlayer_silence, _GuardVideoPlayer_handleError, _GuardVideoPlayer_moveTo;
     const DEFAULT_BRANDING = {
         name: 'GuardVid',
         url: 'https://guardvid.com',
@@ -39437,6 +39490,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             _GuardVideoPlayer_emitter.set(this, new Emitter());
             _GuardVideoPlayer_watching.set(this, null);
             _GuardVideoPlayer_startPlace.set(this, null);
+            _GuardVideoPlayer_settling.set(this, null);
             _GuardVideoPlayer_standstill.set(this, void 0);
             _GuardVideoPlayer_memory.set(this, null);
             _GuardVideoPlayer_savedPlace.set(this, 0);
@@ -39625,6 +39679,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
         getCurrentQuality() { return __classPrivateFieldGet(this, _GuardVideoPlayer_currentQuality, "f"); }
         setQuality(levelIndex) {
             if (__classPrivateFieldGet(this, _GuardVideoPlayer_hls, "f")) {
+                __classPrivateFieldGet(this, _GuardVideoPlayer_settling, "f")?.moved();
                 __classPrivateFieldGet(this, _GuardVideoPlayer_hls, "f").currentLevel = levelIndex;
                 __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_log).call(this, 'Quality set to level ' + levelIndex);
             }
@@ -39637,6 +39692,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             __classPrivateFieldSet(this, _GuardVideoPlayer_destroyed, true, "f");
             __classPrivateFieldGet(this, _GuardVideoPlayer_standstill, "f").destroy();
             __classPrivateFieldGet(this, _GuardVideoPlayer_startPlace, "f")?.cancel();
+            __classPrivateFieldGet(this, _GuardVideoPlayer_settling, "f")?.destroy();
             __classPrivateFieldGet(this, _GuardVideoPlayer_watching, "f")?.destroy();
             __classPrivateFieldGet(this, _GuardVideoPlayer_videoElement, "f").removeEventListener('timeupdate', __classPrivateFieldGet(this, _GuardVideoPlayer__onTimeUpdate, "f"));
             __classPrivateFieldGet(this, _GuardVideoPlayer_cancelOnlineWait, "f")?.call(this);
@@ -39673,7 +39729,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_setState).call(this, exports.PlayerState.IDLE);
         }
     };
-    _GuardVideoPlayer_videoElement = new WeakMap(), _GuardVideoPlayer_hls = new WeakMap(), _GuardVideoPlayer_config = new WeakMap(), _GuardVideoPlayer_state = new WeakMap(), _GuardVideoPlayer_embedToken = new WeakMap(), _GuardVideoPlayer_currentQuality = new WeakMap(), _GuardVideoPlayer_eventTracker = new WeakMap(), _GuardVideoPlayer_waits = new WeakMap(), _GuardVideoPlayer_sdkFingerprint = new WeakMap(), _GuardVideoPlayer__onSecurityEvent = new WeakMap(), _GuardVideoPlayer_sessionId = new WeakMap(), _GuardVideoPlayer_playlistNonce = new WeakMap(), _GuardVideoPlayer_loadHalted = new WeakMap(), _GuardVideoPlayer_playerKey = new WeakMap(), _GuardVideoPlayer_proof = new WeakMap(), _GuardVideoPlayer_proofTimer = new WeakMap(), _GuardVideoPlayer_proofRenewal = new WeakMap(), _GuardVideoPlayer_proofRenewedAt = new WeakMap(), _GuardVideoPlayer_proofEnded = new WeakMap(), _GuardVideoPlayer_refusedRun = new WeakMap(), _GuardVideoPlayer_clock = new WeakMap(), _GuardVideoPlayer_deviceId = new WeakMap(), _GuardVideoPlayer_deviceKey = new WeakMap(), _GuardVideoPlayer_devicePresented = new WeakMap(), _GuardVideoPlayer_quietNames = new WeakMap(), _GuardVideoPlayer_nonceRefreshInProgress = new WeakMap(), _GuardVideoPlayer_nonceRefreshTimer = new WeakMap(), _GuardVideoPlayer_retryBackoff = new WeakMap(), _GuardVideoPlayer_MAX_BACKOFF = new WeakMap(), _GuardVideoPlayer_rateLimitCooldownUntil = new WeakMap(), _GuardVideoPlayer_holding = new WeakMap(), _GuardVideoPlayer_nonceRefreshPromise = new WeakMap(), _GuardVideoPlayer_destroyed = new WeakMap(), _GuardVideoPlayer_nativeSourceUrl = new WeakMap(), _GuardVideoPlayer_networkRetryCount = new WeakMap(), _GuardVideoPlayer_MAX_NETWORK_RETRIES = new WeakMap(), _GuardVideoPlayer_pendingRetryTimer = new WeakMap(), _GuardVideoPlayer_cancelOnlineWait = new WeakMap(), _GuardVideoPlayer_refused = new WeakMap(), _GuardVideoPlayer_silenced = new WeakMap(), _GuardVideoPlayer_masterRetries = new WeakMap(), _GuardVideoPlayer_emitter = new WeakMap(), _GuardVideoPlayer_watching = new WeakMap(), _GuardVideoPlayer_startPlace = new WeakMap(), _GuardVideoPlayer_standstill = new WeakMap(), _GuardVideoPlayer_memory = new WeakMap(), _GuardVideoPlayer_savedPlace = new WeakMap(), _GuardVideoPlayer_serverPlace = new WeakMap(), _GuardVideoPlayer__onRateChange = new WeakMap(), _GuardVideoPlayer_speeds = new WeakMap(), _GuardVideoPlayer_speedTimer = new WeakMap(), _GuardVideoPlayer_liveAnswer = new WeakMap(), _GuardVideoPlayer_liveState = new WeakMap(), _GuardVideoPlayer_liveNotYet = new WeakMap(), _GuardVideoPlayer_draws = new WeakMap(), _GuardVideoPlayer__onTimeUpdate = new WeakMap(), _GuardVideoPlayer_signed = new WeakMap(), _GuardVideoPlayer_nativeRenewals = new WeakMap(), _GuardVideoPlayer_nativeRetries = new WeakMap(), _GuardVideoPlayer_instances = new WeakSet(), _GuardVideoPlayer_log = function _GuardVideoPlayer_log(message, data) {
+    _GuardVideoPlayer_videoElement = new WeakMap(), _GuardVideoPlayer_hls = new WeakMap(), _GuardVideoPlayer_config = new WeakMap(), _GuardVideoPlayer_state = new WeakMap(), _GuardVideoPlayer_embedToken = new WeakMap(), _GuardVideoPlayer_currentQuality = new WeakMap(), _GuardVideoPlayer_eventTracker = new WeakMap(), _GuardVideoPlayer_waits = new WeakMap(), _GuardVideoPlayer_sdkFingerprint = new WeakMap(), _GuardVideoPlayer__onSecurityEvent = new WeakMap(), _GuardVideoPlayer_sessionId = new WeakMap(), _GuardVideoPlayer_playlistNonce = new WeakMap(), _GuardVideoPlayer_loadHalted = new WeakMap(), _GuardVideoPlayer_playerKey = new WeakMap(), _GuardVideoPlayer_proof = new WeakMap(), _GuardVideoPlayer_proofTimer = new WeakMap(), _GuardVideoPlayer_proofRenewal = new WeakMap(), _GuardVideoPlayer_proofRenewedAt = new WeakMap(), _GuardVideoPlayer_proofEnded = new WeakMap(), _GuardVideoPlayer_refusedRun = new WeakMap(), _GuardVideoPlayer_clock = new WeakMap(), _GuardVideoPlayer_deviceId = new WeakMap(), _GuardVideoPlayer_deviceKey = new WeakMap(), _GuardVideoPlayer_devicePresented = new WeakMap(), _GuardVideoPlayer_quietNames = new WeakMap(), _GuardVideoPlayer_nonceRefreshInProgress = new WeakMap(), _GuardVideoPlayer_nonceRefreshTimer = new WeakMap(), _GuardVideoPlayer_retryBackoff = new WeakMap(), _GuardVideoPlayer_MAX_BACKOFF = new WeakMap(), _GuardVideoPlayer_rateLimitCooldownUntil = new WeakMap(), _GuardVideoPlayer_holding = new WeakMap(), _GuardVideoPlayer_nonceRefreshPromise = new WeakMap(), _GuardVideoPlayer_destroyed = new WeakMap(), _GuardVideoPlayer_nativeSourceUrl = new WeakMap(), _GuardVideoPlayer_networkRetryCount = new WeakMap(), _GuardVideoPlayer_MAX_NETWORK_RETRIES = new WeakMap(), _GuardVideoPlayer_pendingRetryTimer = new WeakMap(), _GuardVideoPlayer_cancelOnlineWait = new WeakMap(), _GuardVideoPlayer_refused = new WeakMap(), _GuardVideoPlayer_silenced = new WeakMap(), _GuardVideoPlayer_masterRetries = new WeakMap(), _GuardVideoPlayer_emitter = new WeakMap(), _GuardVideoPlayer_watching = new WeakMap(), _GuardVideoPlayer_startPlace = new WeakMap(), _GuardVideoPlayer_settling = new WeakMap(), _GuardVideoPlayer_standstill = new WeakMap(), _GuardVideoPlayer_memory = new WeakMap(), _GuardVideoPlayer_savedPlace = new WeakMap(), _GuardVideoPlayer_serverPlace = new WeakMap(), _GuardVideoPlayer__onRateChange = new WeakMap(), _GuardVideoPlayer_speeds = new WeakMap(), _GuardVideoPlayer_speedTimer = new WeakMap(), _GuardVideoPlayer_liveAnswer = new WeakMap(), _GuardVideoPlayer_liveState = new WeakMap(), _GuardVideoPlayer_liveNotYet = new WeakMap(), _GuardVideoPlayer_draws = new WeakMap(), _GuardVideoPlayer__onTimeUpdate = new WeakMap(), _GuardVideoPlayer_signed = new WeakMap(), _GuardVideoPlayer_nativeRenewals = new WeakMap(), _GuardVideoPlayer_nativeRetries = new WeakMap(), _GuardVideoPlayer_instances = new WeakSet(), _GuardVideoPlayer_log = function _GuardVideoPlayer_log(message, data) {
         if (__classPrivateFieldGet(this, _GuardVideoPlayer_config, "f").debug) {
             console.log('[GuardVideoPlayer] ' + message, data || '');
         }
@@ -40341,6 +40397,8 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             lowLatencyMode: false,
             liveSyncDurationCount: 3,
             ...BUFFER_LIMITS,
+            capLevelToPlayerSize: true,
+            capLevelController: PictureSize,
             startPosition: __classPrivateFieldGet(this, _GuardVideoPlayer_startPlace, "f")?.pending ? __classPrivateFieldGet(this, _GuardVideoPlayer_startPlace, "f").at : -1,
             manifestLoadingMaxRetry: 3,
             manifestLoadingRetryDelay: 2000,
@@ -40370,6 +40428,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             ...(__classPrivateFieldGet(this, _GuardVideoPlayer_proof, "f")?.ready ? { loader: openingLoader(__classPrivateFieldGet(this, _GuardVideoPlayer_proof, "f")) } : {}),
             ...settingsOnly(__classPrivateFieldGet(this, _GuardVideoPlayer_config, "f").hlsConfig, (name) => __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_warn).call(this, 'hlsConfig.' + name + ' is not used: the player keeps its own.')),
         }), "f");
+        __classPrivateFieldSet(this, _GuardVideoPlayer_settling, new Settling(__classPrivateFieldGet(this, _GuardVideoPlayer_hls, "f").config), "f");
         __classPrivateFieldGet(this, _GuardVideoPlayer_hls, "f").loadSource(playerUrl);
         __classPrivateFieldGet(this, _GuardVideoPlayer_hls, "f").attachMedia(__classPrivateFieldGet(this, _GuardVideoPlayer_videoElement, "f"));
         __classPrivateFieldGet(this, _GuardVideoPlayer_hls, "f").on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
@@ -40572,6 +40631,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
                 __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_resumeLoad).call(this);
         });
         __classPrivateFieldGet(this, _GuardVideoPlayer_videoElement, "f").addEventListener('seeking', () => {
+            __classPrivateFieldGet(this, _GuardVideoPlayer_settling, "f")?.moved();
             if (__classPrivateFieldGet(this, _GuardVideoPlayer_videoElement, "f").paused)
                 __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_resumeLoad).call(this);
         });
@@ -40965,7 +41025,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
         return out;
     }
 
-    var _Compositor_instances, _Compositor_gl, _Compositor_program, _Compositor_tex, _Compositor_loc, _Compositor_marks, _Compositor_marksDirty, _Compositor_mark, _Compositor_layer, _Compositor_running, _Compositor_frameHandle, _Compositor_resize, _Compositor_lastDraw, _Compositor_lastTime, _Compositor_blankChecks, _Compositor_video, _Compositor_host, _Compositor_paint, _Compositor_startGl, _Compositor_uploadMask, _Compositor_sizeCanvas, _Compositor_loop, _Compositor_draw, _Compositor_fallBack, _Compositor_startLayers, _Compositor_paintLayer, _Compositor_placeLayer, _Compositor_videoOnTop;
+    var _Compositor_instances, _Compositor_gl, _Compositor_program, _Compositor_tex, _Compositor_loc, _Compositor_marks, _Compositor_marksDirty, _Compositor_mark, _Compositor_layer, _Compositor_running, _Compositor_frameHandle, _Compositor_resize, _Compositor_lastDraw, _Compositor_lastTime, _Compositor_newPicture, _Compositor_lastPicture, _Compositor_pictureHandle, _Compositor_blankChecks, _Compositor_video, _Compositor_host, _Compositor_paint, _Compositor_startGl, _Compositor_uploadMask, _Compositor_sizeCanvas, _Compositor_hearPictures, _Compositor_loop, _Compositor_draw, _Compositor_fallBack, _Compositor_startLayers, _Compositor_paintLayer, _Compositor_placeLayer, _Compositor_videoOnTop;
     const VERTEX = `
 attribute vec2 aPos;
 varying vec2 vUv;
@@ -40991,6 +41051,7 @@ void main() {
   gl_FragColor = vec4(clamp(col * (1.0 - m.a) + m.rgb, 0.0, 1.0), 1.0);
 }`;
     const MAX_PIXELS = 3840 * 2160;
+    const HEARD_WITHIN_MS = 250;
     class Compositor {
         constructor(video, host, paint) {
             _Compositor_instances.add(this);
@@ -41009,6 +41070,9 @@ void main() {
             _Compositor_resize.set(this, null);
             _Compositor_lastDraw.set(this, 0);
             _Compositor_lastTime.set(this, -1);
+            _Compositor_newPicture.set(this, false);
+            _Compositor_lastPicture.set(this, -Infinity);
+            _Compositor_pictureHandle.set(this, 0);
             _Compositor_blankChecks.set(this, 0);
             _Compositor_video.set(this, void 0);
             _Compositor_host.set(this, void 0);
@@ -41040,6 +41104,7 @@ void main() {
                 __classPrivateFieldGet(this, _Compositor_resize, "f").observe(__classPrivateFieldGet(this, _Compositor_host, "f"));
             }
             __classPrivateFieldGet(this, _Compositor_instances, "m", _Compositor_sizeCanvas).call(this);
+            __classPrivateFieldGet(this, _Compositor_instances, "m", _Compositor_hearPictures).call(this);
             __classPrivateFieldGet(this, _Compositor_instances, "m", _Compositor_loop).call(this);
             return this.mode;
         }
@@ -41050,6 +41115,8 @@ void main() {
             __classPrivateFieldSet(this, _Compositor_running, false, "f");
             __classPrivateFieldGet(this, _Compositor_resize, "f")?.disconnect();
             cancelAnimationFrame(__classPrivateFieldGet(this, _Compositor_frameHandle, "f"));
+            if (__classPrivateFieldGet(this, _Compositor_pictureHandle, "f"))
+                __classPrivateFieldGet(this, _Compositor_video, "f").cancelVideoFrameCallback(__classPrivateFieldGet(this, _Compositor_pictureHandle, "f"));
             this.canvas.remove();
             __classPrivateFieldGet(this, _Compositor_layer, "f")?.remove();
             __classPrivateFieldGet(this, _Compositor_host, "f").classList.remove('gvp-composited');
@@ -41108,7 +41175,7 @@ void main() {
             return flags;
         }
     }
-    _Compositor_gl = new WeakMap(), _Compositor_program = new WeakMap(), _Compositor_tex = new WeakMap(), _Compositor_loc = new WeakMap(), _Compositor_marks = new WeakMap(), _Compositor_marksDirty = new WeakMap(), _Compositor_mark = new WeakMap(), _Compositor_layer = new WeakMap(), _Compositor_running = new WeakMap(), _Compositor_frameHandle = new WeakMap(), _Compositor_resize = new WeakMap(), _Compositor_lastDraw = new WeakMap(), _Compositor_lastTime = new WeakMap(), _Compositor_blankChecks = new WeakMap(), _Compositor_video = new WeakMap(), _Compositor_host = new WeakMap(), _Compositor_paint = new WeakMap(), _Compositor_instances = new WeakSet(), _Compositor_startGl = function _Compositor_startGl() {
+    _Compositor_gl = new WeakMap(), _Compositor_program = new WeakMap(), _Compositor_tex = new WeakMap(), _Compositor_loc = new WeakMap(), _Compositor_marks = new WeakMap(), _Compositor_marksDirty = new WeakMap(), _Compositor_mark = new WeakMap(), _Compositor_layer = new WeakMap(), _Compositor_running = new WeakMap(), _Compositor_frameHandle = new WeakMap(), _Compositor_resize = new WeakMap(), _Compositor_lastDraw = new WeakMap(), _Compositor_lastTime = new WeakMap(), _Compositor_newPicture = new WeakMap(), _Compositor_lastPicture = new WeakMap(), _Compositor_pictureHandle = new WeakMap(), _Compositor_blankChecks = new WeakMap(), _Compositor_video = new WeakMap(), _Compositor_host = new WeakMap(), _Compositor_paint = new WeakMap(), _Compositor_instances = new WeakSet(), _Compositor_startGl = function _Compositor_startGl() {
         try {
             const gl = this.canvas.getContext('webgl', {
                 alpha: false,
@@ -41196,14 +41263,24 @@ void main() {
         __classPrivateFieldSet(this, _Compositor_marksDirty, true, "f");
         if (this.mode === 'layers')
             __classPrivateFieldGet(this, _Compositor_instances, "m", _Compositor_placeLayer).call(this);
+    }, _Compositor_hearPictures = function _Compositor_hearPictures() {
+        if (this.mode !== 'gl' || typeof __classPrivateFieldGet(this, _Compositor_video, "f").requestVideoFrameCallback !== 'function')
+            return;
+        __classPrivateFieldSet(this, _Compositor_pictureHandle, __classPrivateFieldGet(this, _Compositor_video, "f").requestVideoFrameCallback((now) => {
+            __classPrivateFieldSet(this, _Compositor_newPicture, true, "f");
+            __classPrivateFieldSet(this, _Compositor_lastPicture, now, "f");
+            __classPrivateFieldGet(this, _Compositor_instances, "m", _Compositor_hearPictures).call(this);
+        }), "f");
     }, _Compositor_loop = function _Compositor_loop() {
         if (!__classPrivateFieldGet(this, _Compositor_running, "f") || this.mode !== 'gl')
             return;
         __classPrivateFieldSet(this, _Compositor_frameHandle, requestAnimationFrame((t) => {
             const v = __classPrivateFieldGet(this, _Compositor_video, "f");
-            const moved = v.currentTime !== __classPrivateFieldGet(this, _Compositor_lastTime, "f");
+            const hears = t - __classPrivateFieldGet(this, _Compositor_lastPicture, "f") < HEARD_WITHIN_MS;
+            const moved = hears ? __classPrivateFieldGet(this, _Compositor_newPicture, "f") : v.currentTime !== __classPrivateFieldGet(this, _Compositor_lastTime, "f");
             if (moved || __classPrivateFieldGet(this, _Compositor_marksDirty, "f") || t - __classPrivateFieldGet(this, _Compositor_lastDraw, "f") > 250) {
                 __classPrivateFieldSet(this, _Compositor_lastTime, v.currentTime, "f");
+                __classPrivateFieldSet(this, _Compositor_newPicture, false, "f");
                 __classPrivateFieldGet(this, _Compositor_instances, "m", _Compositor_draw).call(this);
             }
             __classPrivateFieldGet(this, _Compositor_instances, "m", _Compositor_loop).call(this);
