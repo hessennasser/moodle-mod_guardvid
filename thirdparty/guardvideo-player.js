@@ -37118,7 +37118,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
     }
     _PlayerProof_signKey = new WeakMap(), _PlayerProof_wrapKey = new WeakMap(), _PlayerProof_id = new WeakMap(), _PlayerProof_offset = new WeakMap(), _PlayerProof_count = new WeakMap(), _PlayerProof_olderWrapKeys = new WeakMap(), _PlayerProof_renewAt = new WeakMap(), _PlayerProof_pair = new WeakMap();
 
-    const PLAYER_VERSION = '3.30.1';
+    const PLAYER_VERSION = '3.31.0';
 
     const isState = (value) => value === 'scheduled' || value === 'live' || value === 'ended';
     const onApi = (apiBaseUrl, path) => typeof path === 'string' && path.startsWith('/videos/live/') ? apiBaseUrl.replace(/\/+$/, '') + path : null;
@@ -44697,6 +44697,264 @@ void main() {
             setTimeout(watch);
     }
 
+    var _BareChecks_instances, _BareChecks_checker, _BareChecks_flags, _BareChecks_hold, _BareChecks_played, _BareChecks_lastTime, _BareChecks_sentFrames, _BareChecks_onTime, _BareChecks_video, _BareChecks_onStopped, _BareChecks_countPlayed, _BareChecks_collect;
+    class BareChecks {
+        constructor(video, onStopped) {
+            _BareChecks_instances.add(this);
+            _BareChecks_checker.set(this, null);
+            _BareChecks_flags.set(this, new Set());
+            _BareChecks_hold.set(this, void 0);
+            _BareChecks_played.set(this, 0);
+            _BareChecks_lastTime.set(this, -1);
+            _BareChecks_sentFrames.set(this, 0);
+            _BareChecks_onTime.set(this, () => __classPrivateFieldGet(this, _BareChecks_instances, "m", _BareChecks_countPlayed).call(this));
+            _BareChecks_video.set(this, void 0);
+            _BareChecks_onStopped.set(this, void 0);
+            __classPrivateFieldSet(this, _BareChecks_video, video, "f");
+            __classPrivateFieldSet(this, _BareChecks_onStopped, onStopped, "f");
+            __classPrivateFieldSet(this, _BareChecks_hold, new Hold(video), "f");
+            video.addEventListener('timeupdate', __classPrivateFieldGet(this, _BareChecks_onTime, "f"));
+        }
+        check(config) {
+            __classPrivateFieldGet(this, _BareChecks_checker, "f")?.destroy();
+            __classPrivateFieldSet(this, _BareChecks_checker, new PlayerChecker({
+                endpoint: config.endpoint,
+                secret: config.secret,
+                sign: config.sign,
+                resign: config.resign,
+                start: config.start,
+                clock: config.clock,
+                collect: () => __classPrivateFieldGet(this, _BareChecks_instances, "m", _BareChecks_collect).call(this),
+                onStop: () => {
+                    __classPrivateFieldGet(this, _BareChecks_hold, "f").set(false);
+                    __classPrivateFieldGet(this, _BareChecks_onStopped, "f").call(this);
+                },
+                onOwing: (owing) => __classPrivateFieldGet(this, _BareChecks_hold, "f").set(owing),
+            }), "f");
+            __classPrivateFieldGet(this, _BareChecks_checker, "f").start();
+        }
+        report(flag) {
+            if (__classPrivateFieldGet(this, _BareChecks_flags, "f").has(flag))
+                return;
+            __classPrivateFieldGet(this, _BareChecks_flags, "f").add(flag);
+            __classPrivateFieldGet(this, _BareChecks_checker, "f")?.urgent();
+        }
+        destroy() {
+            __classPrivateFieldGet(this, _BareChecks_video, "f").removeEventListener('timeupdate', __classPrivateFieldGet(this, _BareChecks_onTime, "f"));
+            __classPrivateFieldGet(this, _BareChecks_checker, "f")?.destroy();
+            __classPrivateFieldGet(this, _BareChecks_hold, "f").destroy();
+        }
+    }
+    _BareChecks_checker = new WeakMap(), _BareChecks_flags = new WeakMap(), _BareChecks_hold = new WeakMap(), _BareChecks_played = new WeakMap(), _BareChecks_lastTime = new WeakMap(), _BareChecks_sentFrames = new WeakMap(), _BareChecks_onTime = new WeakMap(), _BareChecks_video = new WeakMap(), _BareChecks_onStopped = new WeakMap(), _BareChecks_instances = new WeakSet(), _BareChecks_countPlayed = function _BareChecks_countPlayed() {
+        const t = __classPrivateFieldGet(this, _BareChecks_video, "f").currentTime;
+        const shown = !document.hidden && __classPrivateFieldGet(this, _BareChecks_video, "f").getClientRects().length > 0;
+        if (shown && !__classPrivateFieldGet(this, _BareChecks_video, "f").paused && __classPrivateFieldGet(this, _BareChecks_lastTime, "f") >= 0) {
+            const d = t - __classPrivateFieldGet(this, _BareChecks_lastTime, "f");
+            if (d > 0 && d < 2)
+                __classPrivateFieldSet(this, _BareChecks_played, __classPrivateFieldGet(this, _BareChecks_played, "f") + d, "f");
+        }
+        __classPrivateFieldSet(this, _BareChecks_lastTime, t, "f");
+    }, _BareChecks_collect = function _BareChecks_collect() {
+        const total = __classPrivateFieldGet(this, _BareChecks_video, "f").getVideoPlaybackQuality?.()?.totalVideoFrames;
+        const frames = framesShown(total, __classPrivateFieldGet(this, _BareChecks_sentFrames, "f"));
+        __classPrivateFieldSet(this, _BareChecks_sentFrames, total || 0, "f");
+        const state = { frames, played: __classPrivateFieldGet(this, _BareChecks_played, "f"), flags: [...__classPrivateFieldGet(this, _BareChecks_flags, "f")] };
+        __classPrivateFieldSet(this, _BareChecks_played, 0, "f");
+        return state;
+    };
+
+    var _BareLayers_instances, _BareLayers_box, _BareLayers_badge, _BareLayers_nameEl, _BareLayers_text, _BareLayers_step, _BareLayers_placed, _BareLayers_placement, _BareLayers_timer, _BareLayers_resize, _BareLayers_onTime, _BareLayers_onSize, _BareLayers_video, _BareLayers_onTamper, _BareLayers_mount, _BareLayers_fit, _BareLayers_restoreName, _BareLayers_place, _BareLayers_keep, _BareLayers_purgeStyles;
+    const BOX_CLASS = 'gvp-root gvp-bare';
+    const NAME_CLASS = 'gvp-moving-name';
+    const CHECK_EVERY = 500;
+    class BareLayers {
+        constructor(video, onTamper) {
+            _BareLayers_instances.add(this);
+            _BareLayers_box.set(this, document.createElement('div'));
+            _BareLayers_badge.set(this, void 0);
+            _BareLayers_nameEl.set(this, null);
+            _BareLayers_text.set(this, '');
+            _BareLayers_step.set(this, -1);
+            _BareLayers_placed.set(this, '');
+            _BareLayers_placement.set(this, new Placement());
+            _BareLayers_timer.set(this, null);
+            _BareLayers_resize.set(this, null);
+            _BareLayers_onTime.set(this, () => __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_place).call(this));
+            _BareLayers_onSize.set(this, () => __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_fit).call(this));
+            _BareLayers_video.set(this, void 0);
+            _BareLayers_onTamper.set(this, void 0);
+            __classPrivateFieldSet(this, _BareLayers_video, video, "f");
+            __classPrivateFieldSet(this, _BareLayers_onTamper, onTamper, "f");
+            __classPrivateFieldGet(this, _BareLayers_box, "f").className = BOX_CLASS;
+            __classPrivateFieldSet(this, _BareLayers_badge, new PlanBadge(__classPrivateFieldGet(this, _BareLayers_box, "f"), onTamper), "f");
+        }
+        showName(text) {
+            if (!text)
+                return;
+            __classPrivateFieldSet(this, _BareLayers_text, text, "f");
+            __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_mount).call(this);
+            if (!__classPrivateFieldGet(this, _BareLayers_nameEl, "f"))
+                __classPrivateFieldSet(this, _BareLayers_nameEl, document.createElement('div'), "f");
+            __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_restoreName).call(this);
+            __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_place).call(this, true);
+        }
+        showBadge(href) {
+            __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_mount).call(this);
+            __classPrivateFieldGet(this, _BareLayers_badge, "f").show(href);
+        }
+        destroy() {
+            if (__classPrivateFieldGet(this, _BareLayers_timer, "f"))
+                clearInterval(__classPrivateFieldGet(this, _BareLayers_timer, "f"));
+            __classPrivateFieldSet(this, _BareLayers_timer, null, "f");
+            __classPrivateFieldGet(this, _BareLayers_resize, "f")?.disconnect();
+            __classPrivateFieldGet(this, _BareLayers_video, "f").removeEventListener('timeupdate', __classPrivateFieldGet(this, _BareLayers_onTime, "f"));
+            __classPrivateFieldGet(this, _BareLayers_video, "f").removeEventListener('loadedmetadata', __classPrivateFieldGet(this, _BareLayers_onSize, "f"));
+            window.removeEventListener('resize', __classPrivateFieldGet(this, _BareLayers_onSize, "f"));
+            __classPrivateFieldGet(this, _BareLayers_badge, "f").destroy();
+            __classPrivateFieldGet(this, _BareLayers_box, "f").remove();
+        }
+    }
+    _BareLayers_box = new WeakMap(), _BareLayers_badge = new WeakMap(), _BareLayers_nameEl = new WeakMap(), _BareLayers_text = new WeakMap(), _BareLayers_step = new WeakMap(), _BareLayers_placed = new WeakMap(), _BareLayers_placement = new WeakMap(), _BareLayers_timer = new WeakMap(), _BareLayers_resize = new WeakMap(), _BareLayers_onTime = new WeakMap(), _BareLayers_onSize = new WeakMap(), _BareLayers_video = new WeakMap(), _BareLayers_onTamper = new WeakMap(), _BareLayers_instances = new WeakSet(), _BareLayers_mount = function _BareLayers_mount() {
+        if (__classPrivateFieldGet(this, _BareLayers_timer, "f"))
+            return;
+        injectStyles();
+        __classPrivateFieldGet(this, _BareLayers_video, "f").after(__classPrivateFieldGet(this, _BareLayers_box, "f"));
+        __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_fit).call(this);
+        __classPrivateFieldGet(this, _BareLayers_video, "f").addEventListener('timeupdate', __classPrivateFieldGet(this, _BareLayers_onTime, "f"));
+        __classPrivateFieldGet(this, _BareLayers_video, "f").addEventListener('loadedmetadata', __classPrivateFieldGet(this, _BareLayers_onSize, "f"));
+        window.addEventListener('resize', __classPrivateFieldGet(this, _BareLayers_onSize, "f"));
+        if (typeof ResizeObserver !== 'undefined') {
+            __classPrivateFieldSet(this, _BareLayers_resize, new ResizeObserver(__classPrivateFieldGet(this, _BareLayers_onSize, "f")), "f");
+            __classPrivateFieldGet(this, _BareLayers_resize, "f").observe(__classPrivateFieldGet(this, _BareLayers_video, "f"));
+        }
+        __classPrivateFieldSet(this, _BareLayers_timer, setInterval(() => __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_keep).call(this), CHECK_EVERY), "f");
+    }, _BareLayers_fit = function _BareLayers_fit() {
+        const v = __classPrivateFieldGet(this, _BareLayers_video, "f");
+        const want = `left: ${v.offsetLeft}px; top: ${v.offsetTop}px; ` +
+            `width: ${v.offsetWidth}px; height: ${v.offsetHeight}px;`;
+        if (__classPrivateFieldGet(this, _BareLayers_placed, "f") !== want || __classPrivateFieldGet(this, _BareLayers_box, "f").getAttribute('style') !== want) {
+            __classPrivateFieldGet(this, _BareLayers_box, "f").setAttribute('style', want);
+            __classPrivateFieldSet(this, _BareLayers_placed, want, "f");
+        }
+        __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_place).call(this, true);
+    }, _BareLayers_restoreName = function _BareLayers_restoreName() {
+        const name = __classPrivateFieldGet(this, _BareLayers_nameEl, "f");
+        for (const attribute of name.getAttributeNames())
+            name.removeAttribute(attribute);
+        name.className = NAME_CLASS;
+        name.setAttribute('aria-hidden', 'true');
+        writeName(name, __classPrivateFieldGet(this, _BareLayers_text, "f"));
+        if (name.parentNode !== __classPrivateFieldGet(this, _BareLayers_box, "f"))
+            __classPrivateFieldGet(this, _BareLayers_box, "f").appendChild(name);
+        __classPrivateFieldSet(this, _BareLayers_step, -1, "f");
+    }, _BareLayers_place = function _BareLayers_place(force = false) {
+        const name = __classPrivateFieldGet(this, _BareLayers_nameEl, "f");
+        if (!name || !__classPrivateFieldGet(this, _BareLayers_text, "f"))
+            return;
+        const seconds = __classPrivateFieldGet(this, _BareLayers_video, "f").currentTime || 0;
+        const step = Math.floor(seconds / MOVE_EVERY);
+        if (!force && step === __classPrivateFieldGet(this, _BareLayers_step, "f"))
+            return;
+        __classPrivateFieldSet(this, _BareLayers_step, step, "f");
+        const v = __classPrivateFieldGet(this, _BareLayers_video, "f");
+        const picture = pictureBox(v.offsetWidth || 640, v.offsetHeight || 360, v.videoWidth, v.videoHeight);
+        const box = nameBox(seconds, picture.width, picture.height, __classPrivateFieldGet(this, _BareLayers_text, "f"));
+        name.style.fontSize = `${box.fontSize}px`;
+        name.style.transform =
+            `translate(${Math.round(picture.left + box.left)}px, ${Math.round(picture.top + box.top)}px)`;
+    }, _BareLayers_keep = function _BareLayers_keep() {
+        const v = __classPrivateFieldGet(this, _BareLayers_video, "f");
+        if (!v.isConnected || !v.getClientRects().length)
+            return;
+        if (getComputedStyle(v).visibility === 'hidden')
+            return;
+        let tampered = false;
+        if (__classPrivateFieldGet(this, _BareLayers_box, "f").previousSibling !== v) {
+            v.after(__classPrivateFieldGet(this, _BareLayers_box, "f"));
+            tampered = true;
+        }
+        if (__classPrivateFieldGet(this, _BareLayers_box, "f").className !== BOX_CLASS) {
+            __classPrivateFieldGet(this, _BareLayers_box, "f").className = BOX_CLASS;
+            tampered = true;
+        }
+        __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_fit).call(this);
+        if (unseen(__classPrivateFieldGet(this, _BareLayers_box, "f"))) {
+            __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_purgeStyles).call(this);
+            tampered = true;
+        }
+        const name = __classPrivateFieldGet(this, _BareLayers_nameEl, "f");
+        if (name) {
+            const moved = name.parentNode !== __classPrivateFieldGet(this, _BareLayers_box, "f");
+            const changed = name.className !== NAME_CLASS || name.childNodes.length > 0 || name.hasAttribute('hidden');
+            if (moved || changed || hidden$1(name) || faint(name) || !showsName(name, __classPrivateFieldGet(this, _BareLayers_text, "f")) || __classPrivateFieldGet(this, _BareLayers_placement, "f").look(name, __classPrivateFieldGet(this, _BareLayers_box, "f"))) {
+                if (!moved && !changed)
+                    __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_purgeStyles).call(this);
+                __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_restoreName).call(this);
+                __classPrivateFieldGet(this, _BareLayers_instances, "m", _BareLayers_place).call(this, true);
+                tampered = true;
+            }
+        }
+        if (tampered)
+            __classPrivateFieldGet(this, _BareLayers_onTamper, "f").call(this);
+    }, _BareLayers_purgeStyles = function _BareLayers_purgeStyles() {
+        document.querySelectorAll('style:not([data-guardvideo])').forEach((style) => {
+            if (/gvp-(bare|moving-name|plan-badge)/.test(style.textContent ?? ''))
+                style.remove();
+        });
+    };
+    function unseen(box) {
+        return styleHides(getComputedStyle(box));
+    }
+    const faint = (name) => inkOf(getComputedStyle(name)) < 0.15;
+
+    function attachPlayer(video, videoId, options) {
+        let player = null;
+        const tampered = (type, flags) => video.dispatchEvent(new CustomEvent('gv:security', {
+            bubbles: true,
+            detail: { type, ...(flags && { flags }), timestamp: Date.now() },
+        }));
+        const checks = new BareChecks(video, () => player?.stopForChecks());
+        const layers = new BareLayers(video, () => {
+            video.pause();
+            checks.report('layer_removed');
+            tampered('watermark_tamper');
+        });
+        const frames = new FrameGuard(video, video, () => {
+            video.pause();
+            checks.report('frame_copied');
+            tampered('player_tamper', ['frame_copied']);
+        });
+        const made = (player = new GuardVideoPlayer$1(video, videoId, {
+            ...options,
+            onWatermark: (text) => {
+                layers.showName(text);
+                options.onWatermark?.(text);
+            },
+            onMovingName: (text) => {
+                layers.showName(text);
+                options.onMovingName?.(text);
+            },
+            onPlanBadge: (href) => {
+                layers.showBadge(href);
+                options.onPlanBadge?.(href);
+            },
+            onPlayerCheck: (config) => {
+                checks.check(config);
+                options.onPlayerCheck?.(config);
+            },
+        }));
+        return {
+            player: made,
+            destroy: () => {
+                made.destroy();
+                layers.destroy();
+                frames.destroy();
+                checks.destroy();
+                player = null;
+            },
+        };
+    }
+
     var _GuardVideoPlayer_ui;
     class GuardVideoPlayer {
         constructor(ui) {
@@ -44714,6 +44972,9 @@ void main() {
         static createInElement(container, videoId, config) {
             return new GuardVideoPlayer(new PlayerUI(container, videoId, config));
         }
+        static attach(video, videoId, config) {
+            return attachPlayer(video, videoId, config);
+        }
         play() { return __classPrivateFieldGet(this, _GuardVideoPlayer_ui, "f").play(); }
         pause() { return __classPrivateFieldGet(this, _GuardVideoPlayer_ui, "f").pause(); }
         seek(time) { return __classPrivateFieldGet(this, _GuardVideoPlayer_ui, "f").seek(time); }
@@ -44728,11 +44989,20 @@ void main() {
         getVideoElement() { return __classPrivateFieldGet(this, _GuardVideoPlayer_ui, "f").getVideoElement(); }
         on(name, fn) { return __classPrivateFieldGet(this, _GuardVideoPlayer_ui, "f").on(name, fn); }
         off(name, fn) { return __classPrivateFieldGet(this, _GuardVideoPlayer_ui, "f").off(name, fn); }
+        stopLoading() { return __classPrivateFieldGet(this, _GuardVideoPlayer_ui, "f").stopLoading(); }
         destroy() { return __classPrivateFieldGet(this, _GuardVideoPlayer_ui, "f").destroy(); }
     }
     _GuardVideoPlayer_ui = new WeakMap();
     GuardVideoPlayer.GuardVideoPlayer = GuardVideoPlayer;
-    if (typeof window !== 'undefined') {
+    GuardVideoPlayer.version = PLAYER_VERSION;
+
+    const LOADED_BY_PACKAGE = 'data-guardvid-package';
+
+    const tag = typeof document === 'undefined' ? null : document.currentScript;
+    if (tag?.hasAttribute(LOADED_BY_PACKAGE)) {
+        tag.guardvidPlayer = GuardVideoPlayer;
+    }
+    else if (typeof window !== 'undefined') {
         const globals = window;
         globals.GuardVideoPlayer = GuardVideoPlayer;
         globals.GuardVideoPlayerState = exports.PlayerState;

@@ -1,8 +1,8 @@
-GuardVid player 3.30.1 (MIT License)
+GuardVid player 3.31.0 (MIT License)
 
 guardvideo-player.min.js is the file that students load. It is
 dist/vanilla/guardvideo-player.min.js of the npm package
-@guardvideo/player-sdk 3.30.1, unchanged.
+@guardvideo/player-sdk 3.31.0, unchanged.
 
 guardvideo-player.js is the same player before it was minified. No page loads it.
 To make the minified file from it, run this in this folder. It needs Node.js:
