@@ -37118,7 +37118,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
     }
     _PlayerProof_signKey = new WeakMap(), _PlayerProof_wrapKey = new WeakMap(), _PlayerProof_id = new WeakMap(), _PlayerProof_offset = new WeakMap(), _PlayerProof_count = new WeakMap(), _PlayerProof_olderWrapKeys = new WeakMap(), _PlayerProof_renewAt = new WeakMap(), _PlayerProof_pair = new WeakMap();
 
-    const PLAYER_VERSION = '3.30.0';
+    const PLAYER_VERSION = '3.30.1';
 
     const isState = (value) => value === 'scheduled' || value === 'live' || value === 'ended';
     const onApi = (apiBaseUrl, path) => typeof path === 'string' && path.startsWith('/videos/live/') ? apiBaseUrl.replace(/\/+$/, '') + path : null;
@@ -38968,6 +38968,29 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
         return __classPrivateFieldGet(this, _DeviceKey_kept, "f");
     };
 
+    function linkEnds(address) {
+        const exp = /[?&]exp=(\d+)(?:[&#]|$)/.exec(address ?? '');
+        return exp ? Number(exp[1]) * 1000 : null;
+    }
+    const REFUSED_ANYWAY = 3;
+    const NEW_LINKS_APART_MS = 60000;
+    class EndedLinks {
+        constructor() {
+            this.renewedAt = null;
+        }
+        due(address, inARow, server, running) {
+            const end = linkEnds(address);
+            if (end === null)
+                return false;
+            if (this.renewedAt !== null && running - this.renewedAt < NEW_LINKS_APART_MS)
+                return false;
+            return server > end || inARow >= REFUSED_ANYWAY;
+        }
+        renewed(running) {
+            this.renewedAt = running;
+        }
+    }
+
     function isOffline(source) {
         return source?.navigator?.onLine === false;
     }
@@ -38997,6 +39020,9 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             this.count += 1;
             return this.count >= this.most;
         }
+        get inARow() {
+            return this.count;
+        }
         arrived() {
             this.count = 0;
         }
@@ -39016,7 +39042,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
                 errorRetry: {
                     ...rule,
                     shouldRetry: (_rule, retryCount, _isTimeout, response, retry) => {
-                        if (response?.code === 403 && retryCount < RECLAIM_TRIES && onRefused())
+                        if (response?.code === 403 && retryCount < RECLAIM_TRIES && onRefused(response.url))
                             return true;
                         return retry;
                     },
@@ -39376,7 +39402,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             element.defaultPlaybackRate = element.playbackRate = speed;
     }
 
-    var _GuardVideoPlayer_instances, _GuardVideoPlayer_videoElement, _GuardVideoPlayer_hls, _GuardVideoPlayer_config, _GuardVideoPlayer_state, _GuardVideoPlayer_embedToken, _GuardVideoPlayer_currentQuality, _GuardVideoPlayer_eventTracker, _GuardVideoPlayer_waits, _GuardVideoPlayer_sdkFingerprint, _GuardVideoPlayer__onSecurityEvent, _GuardVideoPlayer_sessionId, _GuardVideoPlayer_playlistNonce, _GuardVideoPlayer_loadHalted, _GuardVideoPlayer_playerKey, _GuardVideoPlayer_proof, _GuardVideoPlayer_proofTimer, _GuardVideoPlayer_proofRenewal, _GuardVideoPlayer_proofRenewedAt, _GuardVideoPlayer_proofEnded, _GuardVideoPlayer_refusedRun, _GuardVideoPlayer_clock, _GuardVideoPlayer_deviceId, _GuardVideoPlayer_deviceKey, _GuardVideoPlayer_devicePresented, _GuardVideoPlayer_quietNames, _GuardVideoPlayer_nonceRefreshInProgress, _GuardVideoPlayer_nonceRefreshTimer, _GuardVideoPlayer_retryBackoff, _GuardVideoPlayer_MAX_BACKOFF, _GuardVideoPlayer_rateLimitCooldownUntil, _GuardVideoPlayer_holding, _GuardVideoPlayer_nonceRefreshPromise, _GuardVideoPlayer_destroyed, _GuardVideoPlayer_nativeSourceUrl, _GuardVideoPlayer_networkRetryCount, _GuardVideoPlayer_MAX_NETWORK_RETRIES, _GuardVideoPlayer_pendingRetryTimer, _GuardVideoPlayer_cancelOnlineWait, _GuardVideoPlayer_refused, _GuardVideoPlayer_silenced, _GuardVideoPlayer_masterRetries, _GuardVideoPlayer_emitter, _GuardVideoPlayer_watching, _GuardVideoPlayer_startPlace, _GuardVideoPlayer_settling, _GuardVideoPlayer_standstill, _GuardVideoPlayer_memory, _GuardVideoPlayer_savedPlace, _GuardVideoPlayer_serverPlace, _GuardVideoPlayer__onRateChange, _GuardVideoPlayer_speeds, _GuardVideoPlayer_speedTimer, _GuardVideoPlayer_liveAnswer, _GuardVideoPlayer_liveState, _GuardVideoPlayer_liveNotYet, _GuardVideoPlayer_draws, _GuardVideoPlayer_log, _GuardVideoPlayer_error, _GuardVideoPlayer_say, _GuardVideoPlayer_announce, _GuardVideoPlayer_ready, _GuardVideoPlayer_setState, _GuardVideoPlayer_checkAllowedDomain, _GuardVideoPlayer_applySecurity, _GuardVideoPlayer__onTimeUpdate, _GuardVideoPlayer_chooseStart, _GuardVideoPlayer_savePlace, _GuardVideoPlayer_enforceSpeed, _GuardVideoPlayer_initialize, _GuardVideoPlayer_sayLive, _GuardVideoPlayer_liveEnded, _GuardVideoPlayer_initializeLive, _GuardVideoPlayer_fetchLiveConfig, _GuardVideoPlayer_liveRefused, _GuardVideoPlayer_fetchAndApplyWatermark, _GuardVideoPlayer_initEventTracker, _GuardVideoPlayer_deviceProof, _GuardVideoPlayer_deviceAnswered, _GuardVideoPlayer_deviceStale, _GuardVideoPlayer_scheduleProofRenewal, _GuardVideoPlayer_renewProof, _GuardVideoPlayer_signed, _GuardVideoPlayer_ask, _GuardVideoPlayer_wrongSite, _GuardVideoPlayer_fetchEmbedToken, _GuardVideoPlayer_solveChallenge, _GuardVideoPlayer_acquireNonce, _GuardVideoPlayer_scheduleNonceRefresh, _GuardVideoPlayer_refreshNonce, _GuardVideoPlayer_enterRateLimitCooldown, _GuardVideoPlayer_scheduleRetry, _GuardVideoPlayer_waitForConnection, _GuardVideoPlayer_reclaimAfterRefusal, _GuardVideoPlayer_initializePlayer, _GuardVideoPlayer_initializeHls, _GuardVideoPlayer_masterFailed, _GuardVideoPlayer_loadAgain, _GuardVideoPlayer_explain, _GuardVideoPlayer_refuse, _GuardVideoPlayer_warn, _GuardVideoPlayer_setupVideoEventListeners, _GuardVideoPlayer_withNonce, _GuardVideoPlayer_nativeRenewals, _GuardVideoPlayer_nativeRetries, _GuardVideoPlayer_loadNativeAgain, _GuardVideoPlayer_renewNativeSource, _GuardVideoPlayer_explainNativeError, _GuardVideoPlayer_haltLoad, _GuardVideoPlayer_resumeLoad, _GuardVideoPlayer_documentLang, _GuardVideoPlayer_pageLang, _GuardVideoPlayer_reportMediaError, _GuardVideoPlayer_setHolding, _GuardVideoPlayer_cancelPendingRetry, _GuardVideoPlayer_silence, _GuardVideoPlayer_handleError, _GuardVideoPlayer_moveTo;
+    var _GuardVideoPlayer_instances, _GuardVideoPlayer_videoElement, _GuardVideoPlayer_hls, _GuardVideoPlayer_config, _GuardVideoPlayer_state, _GuardVideoPlayer_embedToken, _GuardVideoPlayer_currentQuality, _GuardVideoPlayer_eventTracker, _GuardVideoPlayer_waits, _GuardVideoPlayer_sdkFingerprint, _GuardVideoPlayer__onSecurityEvent, _GuardVideoPlayer_sessionId, _GuardVideoPlayer_playlistNonce, _GuardVideoPlayer_loadHalted, _GuardVideoPlayer_playerKey, _GuardVideoPlayer_proof, _GuardVideoPlayer_proofTimer, _GuardVideoPlayer_proofRenewal, _GuardVideoPlayer_proofRenewedAt, _GuardVideoPlayer_proofEnded, _GuardVideoPlayer_refusedRun, _GuardVideoPlayer_endedLinks, _GuardVideoPlayer_renewingLinks, _GuardVideoPlayer_clock, _GuardVideoPlayer_deviceId, _GuardVideoPlayer_deviceKey, _GuardVideoPlayer_devicePresented, _GuardVideoPlayer_quietNames, _GuardVideoPlayer_nonceRefreshInProgress, _GuardVideoPlayer_nonceRefreshTimer, _GuardVideoPlayer_retryBackoff, _GuardVideoPlayer_MAX_BACKOFF, _GuardVideoPlayer_rateLimitCooldownUntil, _GuardVideoPlayer_holding, _GuardVideoPlayer_nonceRefreshPromise, _GuardVideoPlayer_destroyed, _GuardVideoPlayer_nativeSourceUrl, _GuardVideoPlayer_networkRetryCount, _GuardVideoPlayer_MAX_NETWORK_RETRIES, _GuardVideoPlayer_pendingRetryTimer, _GuardVideoPlayer_cancelOnlineWait, _GuardVideoPlayer_refused, _GuardVideoPlayer_silenced, _GuardVideoPlayer_masterRetries, _GuardVideoPlayer_emitter, _GuardVideoPlayer_watching, _GuardVideoPlayer_startPlace, _GuardVideoPlayer_settling, _GuardVideoPlayer_standstill, _GuardVideoPlayer_memory, _GuardVideoPlayer_savedPlace, _GuardVideoPlayer_serverPlace, _GuardVideoPlayer__onRateChange, _GuardVideoPlayer_speeds, _GuardVideoPlayer_speedTimer, _GuardVideoPlayer_liveAnswer, _GuardVideoPlayer_liveState, _GuardVideoPlayer_liveNotYet, _GuardVideoPlayer_draws, _GuardVideoPlayer_log, _GuardVideoPlayer_error, _GuardVideoPlayer_say, _GuardVideoPlayer_announce, _GuardVideoPlayer_ready, _GuardVideoPlayer_setState, _GuardVideoPlayer_checkAllowedDomain, _GuardVideoPlayer_applySecurity, _GuardVideoPlayer__onTimeUpdate, _GuardVideoPlayer_chooseStart, _GuardVideoPlayer_savePlace, _GuardVideoPlayer_enforceSpeed, _GuardVideoPlayer_initialize, _GuardVideoPlayer_sayLive, _GuardVideoPlayer_liveEnded, _GuardVideoPlayer_initializeLive, _GuardVideoPlayer_fetchLiveConfig, _GuardVideoPlayer_liveRefused, _GuardVideoPlayer_fetchAndApplyWatermark, _GuardVideoPlayer_initEventTracker, _GuardVideoPlayer_deviceProof, _GuardVideoPlayer_deviceAnswered, _GuardVideoPlayer_deviceStale, _GuardVideoPlayer_scheduleProofRenewal, _GuardVideoPlayer_renewProof, _GuardVideoPlayer_signed, _GuardVideoPlayer_ask, _GuardVideoPlayer_wrongSite, _GuardVideoPlayer_fetchEmbedToken, _GuardVideoPlayer_solveChallenge, _GuardVideoPlayer_acquireNonce, _GuardVideoPlayer_scheduleNonceRefresh, _GuardVideoPlayer_refreshNonce, _GuardVideoPlayer_enterRateLimitCooldown, _GuardVideoPlayer_scheduleRetry, _GuardVideoPlayer_waitForConnection, _GuardVideoPlayer_reclaimAfterRefusal, _GuardVideoPlayer_renewLinks, _GuardVideoPlayer_initializePlayer, _GuardVideoPlayer_initializeHls, _GuardVideoPlayer_masterFailed, _GuardVideoPlayer_loadAgain, _GuardVideoPlayer_explain, _GuardVideoPlayer_refuse, _GuardVideoPlayer_warn, _GuardVideoPlayer_setupVideoEventListeners, _GuardVideoPlayer_withNonce, _GuardVideoPlayer_nativeRenewals, _GuardVideoPlayer_nativeRetries, _GuardVideoPlayer_loadNativeAgain, _GuardVideoPlayer_renewNativeSource, _GuardVideoPlayer_explainNativeError, _GuardVideoPlayer_haltLoad, _GuardVideoPlayer_resumeLoad, _GuardVideoPlayer_documentLang, _GuardVideoPlayer_pageLang, _GuardVideoPlayer_reportMediaError, _GuardVideoPlayer_setHolding, _GuardVideoPlayer_cancelPendingRetry, _GuardVideoPlayer_silence, _GuardVideoPlayer_handleError, _GuardVideoPlayer_moveTo;
     const DEFAULT_BRANDING = {
         name: 'GuardVid',
         url: 'https://guardvid.com',
@@ -39466,6 +39492,8 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             _GuardVideoPlayer_proofRenewedAt.set(this, 0);
             _GuardVideoPlayer_proofEnded.set(this, false);
             _GuardVideoPlayer_refusedRun.set(this, new RefusedRun());
+            _GuardVideoPlayer_endedLinks.set(this, new EndedLinks());
+            _GuardVideoPlayer_renewingLinks.set(this, false);
             _GuardVideoPlayer_clock.set(this, new ServerClock());
             _GuardVideoPlayer_deviceId.set(this, deviceId());
             _GuardVideoPlayer_deviceKey.set(this, void 0);
@@ -39729,7 +39757,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_setState).call(this, exports.PlayerState.IDLE);
         }
     };
-    _GuardVideoPlayer_videoElement = new WeakMap(), _GuardVideoPlayer_hls = new WeakMap(), _GuardVideoPlayer_config = new WeakMap(), _GuardVideoPlayer_state = new WeakMap(), _GuardVideoPlayer_embedToken = new WeakMap(), _GuardVideoPlayer_currentQuality = new WeakMap(), _GuardVideoPlayer_eventTracker = new WeakMap(), _GuardVideoPlayer_waits = new WeakMap(), _GuardVideoPlayer_sdkFingerprint = new WeakMap(), _GuardVideoPlayer__onSecurityEvent = new WeakMap(), _GuardVideoPlayer_sessionId = new WeakMap(), _GuardVideoPlayer_playlistNonce = new WeakMap(), _GuardVideoPlayer_loadHalted = new WeakMap(), _GuardVideoPlayer_playerKey = new WeakMap(), _GuardVideoPlayer_proof = new WeakMap(), _GuardVideoPlayer_proofTimer = new WeakMap(), _GuardVideoPlayer_proofRenewal = new WeakMap(), _GuardVideoPlayer_proofRenewedAt = new WeakMap(), _GuardVideoPlayer_proofEnded = new WeakMap(), _GuardVideoPlayer_refusedRun = new WeakMap(), _GuardVideoPlayer_clock = new WeakMap(), _GuardVideoPlayer_deviceId = new WeakMap(), _GuardVideoPlayer_deviceKey = new WeakMap(), _GuardVideoPlayer_devicePresented = new WeakMap(), _GuardVideoPlayer_quietNames = new WeakMap(), _GuardVideoPlayer_nonceRefreshInProgress = new WeakMap(), _GuardVideoPlayer_nonceRefreshTimer = new WeakMap(), _GuardVideoPlayer_retryBackoff = new WeakMap(), _GuardVideoPlayer_MAX_BACKOFF = new WeakMap(), _GuardVideoPlayer_rateLimitCooldownUntil = new WeakMap(), _GuardVideoPlayer_holding = new WeakMap(), _GuardVideoPlayer_nonceRefreshPromise = new WeakMap(), _GuardVideoPlayer_destroyed = new WeakMap(), _GuardVideoPlayer_nativeSourceUrl = new WeakMap(), _GuardVideoPlayer_networkRetryCount = new WeakMap(), _GuardVideoPlayer_MAX_NETWORK_RETRIES = new WeakMap(), _GuardVideoPlayer_pendingRetryTimer = new WeakMap(), _GuardVideoPlayer_cancelOnlineWait = new WeakMap(), _GuardVideoPlayer_refused = new WeakMap(), _GuardVideoPlayer_silenced = new WeakMap(), _GuardVideoPlayer_masterRetries = new WeakMap(), _GuardVideoPlayer_emitter = new WeakMap(), _GuardVideoPlayer_watching = new WeakMap(), _GuardVideoPlayer_startPlace = new WeakMap(), _GuardVideoPlayer_settling = new WeakMap(), _GuardVideoPlayer_standstill = new WeakMap(), _GuardVideoPlayer_memory = new WeakMap(), _GuardVideoPlayer_savedPlace = new WeakMap(), _GuardVideoPlayer_serverPlace = new WeakMap(), _GuardVideoPlayer__onRateChange = new WeakMap(), _GuardVideoPlayer_speeds = new WeakMap(), _GuardVideoPlayer_speedTimer = new WeakMap(), _GuardVideoPlayer_liveAnswer = new WeakMap(), _GuardVideoPlayer_liveState = new WeakMap(), _GuardVideoPlayer_liveNotYet = new WeakMap(), _GuardVideoPlayer_draws = new WeakMap(), _GuardVideoPlayer__onTimeUpdate = new WeakMap(), _GuardVideoPlayer_signed = new WeakMap(), _GuardVideoPlayer_nativeRenewals = new WeakMap(), _GuardVideoPlayer_nativeRetries = new WeakMap(), _GuardVideoPlayer_instances = new WeakSet(), _GuardVideoPlayer_log = function _GuardVideoPlayer_log(message, data) {
+    _GuardVideoPlayer_videoElement = new WeakMap(), _GuardVideoPlayer_hls = new WeakMap(), _GuardVideoPlayer_config = new WeakMap(), _GuardVideoPlayer_state = new WeakMap(), _GuardVideoPlayer_embedToken = new WeakMap(), _GuardVideoPlayer_currentQuality = new WeakMap(), _GuardVideoPlayer_eventTracker = new WeakMap(), _GuardVideoPlayer_waits = new WeakMap(), _GuardVideoPlayer_sdkFingerprint = new WeakMap(), _GuardVideoPlayer__onSecurityEvent = new WeakMap(), _GuardVideoPlayer_sessionId = new WeakMap(), _GuardVideoPlayer_playlistNonce = new WeakMap(), _GuardVideoPlayer_loadHalted = new WeakMap(), _GuardVideoPlayer_playerKey = new WeakMap(), _GuardVideoPlayer_proof = new WeakMap(), _GuardVideoPlayer_proofTimer = new WeakMap(), _GuardVideoPlayer_proofRenewal = new WeakMap(), _GuardVideoPlayer_proofRenewedAt = new WeakMap(), _GuardVideoPlayer_proofEnded = new WeakMap(), _GuardVideoPlayer_refusedRun = new WeakMap(), _GuardVideoPlayer_endedLinks = new WeakMap(), _GuardVideoPlayer_renewingLinks = new WeakMap(), _GuardVideoPlayer_clock = new WeakMap(), _GuardVideoPlayer_deviceId = new WeakMap(), _GuardVideoPlayer_deviceKey = new WeakMap(), _GuardVideoPlayer_devicePresented = new WeakMap(), _GuardVideoPlayer_quietNames = new WeakMap(), _GuardVideoPlayer_nonceRefreshInProgress = new WeakMap(), _GuardVideoPlayer_nonceRefreshTimer = new WeakMap(), _GuardVideoPlayer_retryBackoff = new WeakMap(), _GuardVideoPlayer_MAX_BACKOFF = new WeakMap(), _GuardVideoPlayer_rateLimitCooldownUntil = new WeakMap(), _GuardVideoPlayer_holding = new WeakMap(), _GuardVideoPlayer_nonceRefreshPromise = new WeakMap(), _GuardVideoPlayer_destroyed = new WeakMap(), _GuardVideoPlayer_nativeSourceUrl = new WeakMap(), _GuardVideoPlayer_networkRetryCount = new WeakMap(), _GuardVideoPlayer_MAX_NETWORK_RETRIES = new WeakMap(), _GuardVideoPlayer_pendingRetryTimer = new WeakMap(), _GuardVideoPlayer_cancelOnlineWait = new WeakMap(), _GuardVideoPlayer_refused = new WeakMap(), _GuardVideoPlayer_silenced = new WeakMap(), _GuardVideoPlayer_masterRetries = new WeakMap(), _GuardVideoPlayer_emitter = new WeakMap(), _GuardVideoPlayer_watching = new WeakMap(), _GuardVideoPlayer_startPlace = new WeakMap(), _GuardVideoPlayer_settling = new WeakMap(), _GuardVideoPlayer_standstill = new WeakMap(), _GuardVideoPlayer_memory = new WeakMap(), _GuardVideoPlayer_savedPlace = new WeakMap(), _GuardVideoPlayer_serverPlace = new WeakMap(), _GuardVideoPlayer__onRateChange = new WeakMap(), _GuardVideoPlayer_speeds = new WeakMap(), _GuardVideoPlayer_speedTimer = new WeakMap(), _GuardVideoPlayer_liveAnswer = new WeakMap(), _GuardVideoPlayer_liveState = new WeakMap(), _GuardVideoPlayer_liveNotYet = new WeakMap(), _GuardVideoPlayer_draws = new WeakMap(), _GuardVideoPlayer__onTimeUpdate = new WeakMap(), _GuardVideoPlayer_signed = new WeakMap(), _GuardVideoPlayer_nativeRenewals = new WeakMap(), _GuardVideoPlayer_nativeRetries = new WeakMap(), _GuardVideoPlayer_instances = new WeakSet(), _GuardVideoPlayer_log = function _GuardVideoPlayer_log(message, data) {
         if (__classPrivateFieldGet(this, _GuardVideoPlayer_config, "f").debug) {
             console.log('[GuardVideoPlayer] ' + message, data || '');
         }
@@ -40336,7 +40364,7 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             }
         }), "f");
         return true;
-    }, _GuardVideoPlayer_reclaimAfterRefusal = function _GuardVideoPlayer_reclaimAfterRefusal() {
+    }, _GuardVideoPlayer_reclaimAfterRefusal = function _GuardVideoPlayer_reclaimAfterRefusal(address) {
         if (__classPrivateFieldGet(this, _GuardVideoPlayer_destroyed, "f") || __classPrivateFieldGet(this, _GuardVideoPlayer_refused, "f"))
             return false;
         if (__classPrivateFieldGet(this, _GuardVideoPlayer_refusedRun, "f").refused()) {
@@ -40345,17 +40373,39 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
             return false;
         }
         const reproves = !!__classPrivateFieldGet(this, _GuardVideoPlayer_proof, "f")?.ready && !__classPrivateFieldGet(this, _GuardVideoPlayer_proofEnded, "f");
+        let proven = Promise.resolve(!__classPrivateFieldGet(this, _GuardVideoPlayer_proofEnded, "f"));
         if (reproves && Date.now() - __classPrivateFieldGet(this, _GuardVideoPlayer_proofRenewedAt, "f") > 10000) {
             __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_log).call(this, 'Part refused — agreeing on new keys for the proof');
-            void __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_renewProof).call(this);
+            proven = __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_renewProof).call(this);
         }
         if (!__classPrivateFieldGet(this, _GuardVideoPlayer_embedToken, "f")?.forensicWatermark)
             return reproves;
         __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_log).call(this, 'Part refused — proving this player again (network change?)');
-        __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_refreshNonce).call(this).catch(() => {
+        const before = __classPrivateFieldGet(this, _GuardVideoPlayer_playlistNonce, "f");
+        const claimed = __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_refreshNonce).call(this).catch(() => {
             __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_log).call(this, 'Claim after refusal failed');
         });
+        if (!__classPrivateFieldGet(this, _GuardVideoPlayer_renewingLinks, "f") && !__classPrivateFieldGet(this, _GuardVideoPlayer_config, "f").live &&
+            __classPrivateFieldGet(this, _GuardVideoPlayer_endedLinks, "f").due(address, __classPrivateFieldGet(this, _GuardVideoPlayer_refusedRun, "f").inARow, __classPrivateFieldGet(this, _GuardVideoPlayer_clock, "f").now(), performance.now())) {
+            __classPrivateFieldSet(this, _GuardVideoPlayer_renewingLinks, true, "f");
+            void Promise.all([proven, claimed])
+                .then(([known]) => {
+                if (known && __classPrivateFieldGet(this, _GuardVideoPlayer_playlistNonce, "f") && __classPrivateFieldGet(this, _GuardVideoPlayer_playlistNonce, "f") !== before)
+                    __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_renewLinks).call(this);
+            })
+                .finally(() => { __classPrivateFieldSet(this, _GuardVideoPlayer_renewingLinks, false, "f"); });
+        }
         return true;
+    }, _GuardVideoPlayer_renewLinks = function _GuardVideoPlayer_renewLinks() {
+        if (!__classPrivateFieldGet(this, _GuardVideoPlayer_hls, "f") || __classPrivateFieldGet(this, _GuardVideoPlayer_destroyed, "f") || __classPrivateFieldGet(this, _GuardVideoPlayer_refused, "f"))
+            return;
+        __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_log).call(this, 'The links of this lesson ended — fetching its playlists again');
+        __classPrivateFieldGet(this, _GuardVideoPlayer_endedLinks, "f").renewed(performance.now());
+        for (const playlist of [...__classPrivateFieldGet(this, _GuardVideoPlayer_hls, "f").levels, ...__classPrivateFieldGet(this, _GuardVideoPlayer_hls, "f").allAudioTracks])
+            playlist.details = undefined;
+        if (__classPrivateFieldGet(this, _GuardVideoPlayer_loadHalted, "f"))
+            return;
+        __classPrivateFieldGet(this, _GuardVideoPlayer_hls, "f").startLoad(__classPrivateFieldGet(this, _GuardVideoPlayer_startPlace, "f")?.pending ? __classPrivateFieldGet(this, _GuardVideoPlayer_startPlace, "f").at : __classPrivateFieldGet(this, _GuardVideoPlayer_videoElement, "f").currentTime);
     }, _GuardVideoPlayer_initializePlayer = async function _GuardVideoPlayer_initializePlayer() {
         if (!__classPrivateFieldGet(this, _GuardVideoPlayer_embedToken, "f")) {
             throw new Error('No embed token available');
@@ -40409,8 +40459,8 @@ Schedule: ${scheduleItems.map(seg => segmentToString(seg))} pos: ${this.timeline
                     ...Hls.DefaultConfig.fragLoadPolicy.default,
                     errorRetry: { maxNumRetry: 4, retryDelayMs: 1000, maxRetryDelayMs: 8000, backoff: 'linear' },
                 },
-            }, () => __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_reclaimAfterRefusal).call(this)),
-            keyLoadPolicy: retryAfterRefusal(Hls.DefaultConfig.keyLoadPolicy, () => __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_reclaimAfterRefusal).call(this)),
+            }, (address) => __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_reclaimAfterRefusal).call(this, address)),
+            keyLoadPolicy: retryAfterRefusal(Hls.DefaultConfig.keyLoadPolicy, (address) => __classPrivateFieldGet(this, _GuardVideoPlayer_instances, "m", _GuardVideoPlayer_reclaimAfterRefusal).call(this, address)),
             xhrSetup: async (xhr, url) => {
                 if (__classPrivateFieldGet(this, _GuardVideoPlayer_refused, "f"))
                     throw new Error('The player has stopped');

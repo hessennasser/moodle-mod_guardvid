@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- Player 3.30.1. Fixed: a lesson left open for a long time stopped when the student came back and asked to reload the page. It now goes on from the same place.
+
 ## 1.1.1
 
 - Player 3.30.0. Lighter on weak phones and old computers, and a lesson no longer stops loading when the student jumps around in it or changes the quality several times.
